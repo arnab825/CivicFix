@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /citizen/
+Disallow: /admin/
+Disallow: /worker/
+Sitemap: /sitemap.xml

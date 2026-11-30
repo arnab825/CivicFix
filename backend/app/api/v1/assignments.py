@@ -1,0 +1,149 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.database import get_db
+from app.core.security import require_roles
+from app.models.issue import Issue, IssueStatus, IssueStatusHistory
+from app.models.operations import Assignment, AssignmentStatus
+from app.models.user import Profile, UserRole
+from app.schemas.operations import AssignmentCreate, AssignmentOut, AssignmentUpdate
+from app.services.issue_service import create_notification, log_audit
+
+router = APIRouter(prefix="/assignments", tags=["Assignments"])
+
+
+@router.post("", response_model=AssignmentOut, status_code=status.HTTP_201_CREATED)
+def create_assignment(
+    payload: AssignmentCreate,
+    current_user: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+) -> Assignment:
+    """Assign an issue to a department and optionally a field worker (Admin only)."""
+    issue = db.query(Issue).filter(Issue.id == payload.issue_id).first()
+    if issue is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found.")
+
+    issue.department_id = payload.department_id
+    if payload.resolution_deadline is not None:
+        issue.resolution_deadline = payload.resolution_deadline
+
+    if payload.worker_id is not None:
+        worker = db.query(Profile).filter(
+            Profile.id == payload.worker_id, Profile.role == UserRole.FIELD_WORKER.value
+        ).first()
+        if worker is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Field worker not found.")
+
+        issue.assigned_worker_id = worker.id
+        prev_status = issue.status
+        issue.status = IssueStatus.ASSIGNED.value
+
+        assignment = Assignment(
+            issue_id=issue.id,
+            worker_id=worker.id,
+            assigned_by=current_user.id,
+            status=AssignmentStatus.PENDING.value,
+            notes=payload.notes,
+        )
+        db.add(assignment)
+        db.add(
+            IssueStatusHistory(
+                issue_id=issue.id,
+                from_status=prev_status,
+                to_status=IssueStatus.ASSIGNED.value,
+                changed_by=current_user.id,
+                note=payload.notes or f"Assigned to {worker.full_name}.",
+            )
+        )
+        create_notification(
+            db,
+            worker.id,
+            issue.id,
+            "assignment_created",
+            "New Work Assignment",
+            f"You have been assigned to {issue.report_code}: {issue.title}.",
+        )
+        log_audit(
+            db,
+            current_user.id,
+            "issue.assigned",
+            "issue",
+            issue.id,
+            {"worker_id": str(worker.id), "department_id": str(payload.department_id)},
+        )
+        db.commit()
+        db.refresh(assignment)
+        return assignment
+
+    db.commit()
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="worker_id is required to create an assignment.")
+
+
+@router.get("/me", response_model=list[AssignmentOut])
+def my_assignments(
+    current_user: Profile = Depends(require_roles(UserRole.FIELD_WORKER, UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+) -> list[Assignment]:
+    """List assignments for the current field worker."""
+    return (
+        db.query(Assignment)
+        .options(joinedload(Assignment.issue).joinedload(Issue.category))
+        .filter(Assignment.worker_id == current_user.id)
+        .order_by(Assignment.created_at.desc())
+        .all()
+    )
+
+
+@router.patch("/{assignment_id}", response_model=AssignmentOut)
+def update_assignment(
+    assignment_id: UUID,
+    payload: AssignmentUpdate,
+    current_user: Profile = Depends(require_roles(UserRole.FIELD_WORKER, UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+) -> Assignment:
+    """Accept, reject, or complete an assignment."""
+    assignment = db.query(Assignment).filter(Assignment.id == assignment_id).first()
+    if assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found.")
+    if current_user.role == UserRole.FIELD_WORKER.value and assignment.worker_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your assignment.")
+
+    assignment.status = payload.status.value
+    if payload.notes:
+        assignment.notes = payload.notes
+
+    issue = db.query(Issue).filter(Issue.id == assignment.issue_id).first()
+    if issue:
+        prev = issue.status
+        if payload.status == AssignmentStatus.ACCEPTED:
+            issue.status = IssueStatus.IN_PROGRESS.value
+        elif payload.status == AssignmentStatus.COMPLETED:
+            issue.status = IssueStatus.RESOLVED.value
+        elif payload.status == AssignmentStatus.REJECTED:
+            issue.status = IssueStatus.VERIFIED.value
+            issue.assigned_worker_id = None
+
+        if issue.status != prev:
+            db.add(
+                IssueStatusHistory(
+                    issue_id=issue.id,
+                    from_status=prev,
+                    to_status=issue.status,
+                    changed_by=current_user.id,
+                    note=payload.notes,
+                )
+            )
+            create_notification(
+                db,
+                issue.reporter_id,
+                issue.id,
+                f"issue_{issue.status}",
+                f"Issue {issue.status.replace('_', ' ').title()}",
+                f"Report {issue.report_code} is now {issue.status.replace('_', ' ')}.",
+            )
+
+    db.commit()
+    db.refresh(assignment)
+    return assignment

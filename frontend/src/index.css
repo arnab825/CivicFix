@@ -1,0 +1,31 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --color-primary: #176B4D;
+  --color-primary-hover: #2E8B68;
+  --color-primary-soft: #E8F1EC;
+  --color-bg-page: #F8FAF9;
+  --color-bg-surface: #FFFFFF;
+  --color-text-primary: #17231E;
+  --color-text-secondary: #68766F;
+  --color-border-subtle: #E5EBE7;
+  --color-warning: #D99A27;
+  --color-danger: #D94B4B;
+  --color-info: #3977C5;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-bg-page);
+    background-image:
+      radial-gradient(at 15% 0%, rgba(23, 107, 77, 0.06) 0px, transparent 50%),
+      radial-gradient(at 85% 10%, rgba(46, 139, 104, 0.05) 0px, transparent 45%),
+      radial-gradient(#E5EBE7 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 24px 24px;
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
