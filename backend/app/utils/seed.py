@@ -20,11 +20,11 @@ CATEGORIES = [
 ]
 
 DEPARTMENTS = [
-    ("Public Works & Roads", "Road repairs, potholes, and paving", "roads@civicfix.demo"),
-    ("Sanitation & Waste", "Garbage collection and public sanitation", "sanitation@civicfix.demo"),
-    ("Electrical & Lighting", "Streetlights and public electrical fixtures", "lighting@civicfix.demo"),
-    ("Water & Drainage", "Water mains, leaks, and storm drains", "water@civicfix.demo"),
-    ("Parks & Civic Facilities", "Benches, shelters, and public buildings", "facilities@civicfix.demo"),
+    ("Public Works & Roads", "Road repairs, potholes, and paving", "roads@civicfix.gov.in"),
+    ("Sanitation & Waste", "Garbage collection and public sanitation", "sanitation@civicfix.gov.in"),
+    ("Electrical & Lighting", "Streetlights and public electrical fixtures", "lighting@civicfix.gov.in"),
+    ("Water & Drainage", "Water mains, leaks, and storm drains", "water@civicfix.gov.in"),
+    ("Parks & Civic Facilities", "Benches, shelters, and public buildings", "facilities@civicfix.gov.in"),
 ]
 
 SAMPLE_TITLES = [

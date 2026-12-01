@@ -6,6 +6,7 @@ import {
   Calendar,
   Camera,
   CheckCircle2,
+  GitMerge,
   MapPin,
   MessageSquare,
   Play,
@@ -44,6 +45,25 @@ export function WorkerTaskDetailPage() {
     queryFn: async () => (await api.get<Assignment[]>('/assignments/me')).data,
   });
 
+  const { data: coordInfo } = useQuery({
+    queryKey: ['issue-coordinations', id],
+    queryFn: async () =>
+      (
+        await api.get<{
+          ward_name: string | null;
+          coordinations: {
+            id: string;
+            department_name: string;
+            role_type: string;
+            task_description: string;
+            status: string;
+            deadline?: string | null;
+          }[];
+        }>(`/issues/${id}/coordinations`)
+      ).data,
+    enabled: Boolean(id),
+  });
+
   const activeAssignment = assignments.find((a) => a.issue_id === id);
 
   const refreshAll = () => {
@@ -67,7 +87,10 @@ export function WorkerTaskDetailPage() {
       setCompletionNote('');
       refreshAll();
     },
-    onError: () => toast.error('Failed to update task status.'),
+    onError: (err: unknown) => {
+      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+      toast.error(detail ?? 'Failed to update task status.');
+    },
   });
 
   const commentMutation = useMutation({
@@ -273,6 +296,40 @@ export function WorkerTaskDetailPage() {
           )}
         </div>
       </div>
+
+      {/* Ward & Multi-Department Coordination */}
+      {(coordInfo?.ward_name || (coordInfo?.coordinations.length ?? 0) > 0) && (
+        <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#17231E]">
+              <GitMerge className="h-4 w-4 text-[#176B4D]" />
+              <span>Ward &amp; Interdepartmental Coordination</span>
+            </div>
+            {coordInfo?.ward_name && (
+              <span className="rounded-full bg-[#E8F1EC] px-2.5 py-0.5 text-xs font-medium text-[#176B4D]">
+                Ward: {coordInfo.ward_name}
+              </span>
+            )}
+          </div>
+          {(coordInfo?.coordinations.length ?? 0) > 0 && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {coordInfo!.coordinations.map((c) => (
+                <div key={c.id} className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[#17231E]">
+                      {c.department_name} ({c.role_type})
+                    </span>
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-[#176B4D] capitalize border border-[#E5EBE7]">
+                      {c.status.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[#68766F]">{c.task_description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Site Map & Status Timeline */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

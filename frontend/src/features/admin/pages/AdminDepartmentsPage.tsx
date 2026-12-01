@@ -1,10 +1,57 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Plus, Tag } from 'lucide-react';
+import {
+  Building2,
+  Construction,
+  Droplets,
+  HelpCircle,
+  Lightbulb,
+  Plus,
+  ShieldAlert,
+  Sparkles,
+  Tag,
+  TrafficCone,
+  Trash2,
+  Trees,
+  Waves,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type { Department, IssueCategory } from '@/types';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
+
+const CATEGORY_ICON_OPTIONS: { value: string; label: string; icon: LucideIcon }[] = [
+  { value: 'construction', label: 'Road / Construction', icon: Construction },
+  { value: 'droplets', label: 'Water / Leak', icon: Droplets },
+  { value: 'waves', label: 'Drainage / Flood', icon: Waves },
+  { value: 'trash-2', label: 'Garbage / Waste', icon: Trash2 },
+  { value: 'lightbulb', label: 'Streetlight / Power', icon: Lightbulb },
+  { value: 'building-2', label: 'Public Building', icon: Building2 },
+  { value: 'sparkles', label: 'Sanitation / Cleaning', icon: Sparkles },
+  { value: 'traffic-cone', label: 'Traffic / Signals', icon: TrafficCone },
+  { value: 'trees', label: 'Parks / Trees', icon: Trees },
+  { value: 'shield-alert', label: 'Safety / Hazard', icon: ShieldAlert },
+  { value: 'wrench', label: 'General Repair', icon: Wrench },
+  { value: 'help-circle', label: 'Other', icon: HelpCircle },
+  { value: 'tag', label: 'Custom Tag', icon: Tag },
+];
+
+const ICON_BY_KEY: Record<string, LucideIcon> = Object.fromEntries(
+  CATEGORY_ICON_OPTIONS.map((opt) => [opt.value, opt.icon]),
+);
+
+function getDepartmentIcon(name: string): LucideIcon {
+  const lower = name.toLowerCase();
+  if (lower.includes('light') || lower.includes('electr')) return Lightbulb;
+  if (lower.includes('water') || lower.includes('drain')) return Droplets;
+  if (lower.includes('sanit') || lower.includes('waste') || lower.includes('garb')) return Trash2;
+  if (lower.includes('road') || lower.includes('public works')) return Construction;
+  if (lower.includes('park') || lower.includes('tree')) return Trees;
+  if (lower.includes('traffic') || lower.includes('signal')) return TrafficCone;
+  return Building2;
+}
 
 export function AdminDepartmentsPage() {
   const queryClient = useQueryClient();
@@ -12,6 +59,7 @@ export function AdminDepartmentsPage() {
   const [deptDesc, setDeptDesc] = useState('');
   const [deptEmail, setDeptEmail] = useState('');
   const [catName, setCatName] = useState('');
+  const [catIcon, setCatIcon] = useState('construction');
 
   const { data: departments = [], isLoading: loadingDepts } = useQuery({
     queryKey: ['departments'],
@@ -59,7 +107,7 @@ export function AdminDepartmentsPage() {
       return api.post('/categories', {
         name: catName.trim(),
         slug,
-        icon: 'tag',
+        icon: catIcon || 'tag',
       });
     },
     onSuccess: () => {
@@ -114,7 +162,7 @@ export function AdminDepartmentsPage() {
               type="email"
               value={deptEmail}
               onChange={(e) => setDeptEmail(e.target.value)}
-              placeholder="traffic@civicfix.demo"
+              placeholder="traffic@civicfix.gov.in"
               className="mt-1 w-full rounded-lg border border-[#E5EBE7] px-3 py-2 text-sm focus:border-[#176B4D] focus:outline-none"
             />
           </div>
@@ -149,14 +197,23 @@ export function AdminDepartmentsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5EBE7]">
-              {departments.map((d) => (
-                <tr key={d.id} className="hover:bg-[#F8FAF9]">
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-[#17231E]">{d.name}</div>
-                    {d.description && (
-                      <div className="text-xs text-[#68766F]">{d.description}</div>
-                    )}
-                  </td>
+              {departments.map((d) => {
+                const DeptIcon = getDepartmentIcon(d.name);
+                return (
+                  <tr key={d.id} className="hover:bg-[#F8FAF9]">
+                    <td className="px-4 py-3">
+                      <div className="flex items-start gap-2.5">
+                        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E8F1EC] text-[#176B4D]">
+                          <DeptIcon className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <div className="font-medium text-[#17231E]">{d.name}</div>
+                          {d.description && (
+                            <div className="text-xs text-[#68766F]">{d.description}</div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
                   <td className="px-4 py-3 text-xs text-[#68766F]">{d.contact_email ?? '—'}</td>
                   <td className="px-4 py-3">
                     <span
@@ -179,7 +236,8 @@ export function AdminDepartmentsPage() {
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -198,8 +256,20 @@ export function AdminDepartmentsPage() {
               if (!catName.trim()) return;
               createCatMutation.mutate();
             }}
-            className="flex items-center gap-2"
+            className="flex flex-wrap items-center gap-2"
           >
+            <select
+              aria-label="Category symbol"
+              value={catIcon}
+              onChange={(e) => setCatIcon(e.target.value)}
+              className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#17231E] focus:border-[#176B4D] focus:outline-none"
+            >
+              {CATEGORY_ICON_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
             <input
               type="text"
               value={catName}
@@ -219,15 +289,19 @@ export function AdminDepartmentsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {categories.map((c) => (
-            <span
-              key={c.id}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-1.5 text-xs font-medium text-[#17231E]"
-            >
-              <span>{c.name}</span>
-              <span className="font-mono text-[10px] text-[#68766F]">({c.slug})</span>
-            </span>
-          ))}
+          {categories.map((c) => {
+            const CatIcon = ICON_BY_KEY[c.icon ?? 'tag'] ?? Tag;
+            return (
+              <span
+                key={c.id}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-1.5 text-xs font-medium text-[#17231E]"
+              >
+                <CatIcon className="h-3.5 w-3.5 text-[#176B4D]" />
+                <span>{c.name}</span>
+                <span className="font-mono text-[10px] text-[#68766F]">({c.slug})</span>
+              </span>
+            );
+          })}
         </div>
       </div>
     </div>

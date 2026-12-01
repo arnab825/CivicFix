@@ -159,3 +159,119 @@ def test_analytics_and_ml():
     )
     assert ml_prio.status_code == 200
     assert ml_prio.json()["recommended_priority"] == "critical"
+
+
+def test_government_command_centre_and_coordination():
+    # Citizen cannot access Government Command Centre
+    denied = client.get(
+        "/api/v1/government/dashboard",
+        headers={"Authorization": f"Bearer {CITIZEN_TOKEN}"},
+    )
+    assert denied.status_code == 403
+
+    # Create organization & ward as Admin
+    org_res = client.post(
+        "/api/v1/government/organizations",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}"},
+        json={"name": "Test Metro Corp", "slug": "test-metro", "code": "TMC-01"},
+    )
+    assert org_res.status_code == 201
+
+    ward_res = client.post(
+        "/api/v1/government/wards",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}"},
+        json={"name": "Sector V", "code": "W-05", "center_lat": 22.57, "center_lng": 88.42},
+    )
+    assert ward_res.status_code == 201
+
+    # Dashboard, Workforce, Accountability, PDF Export
+    gov_dash = client.get(
+        "/api/v1/government/dashboard",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}"},
+    )
+    assert gov_dash.status_code == 200
+    assert "kpis" in gov_dash.json()
+
+    pdf_res = client.get(
+        "/api/v1/government/reports/export?report_type=monthly&format=pdf",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}"},
+    )
+    assert pdf_res.status_code == 200
+    assert pdf_res.content.startswith(b"%PDF-1.4")
+
+    # Supporting department closure guard
+    cats = client.get("/api/v1/categories").json()
+    depts = client.get("/api/v1/departments").json()
+    issue_res = client.post(
+        "/api/v1/issues",
+        headers={"Authorization": f"Bearer {CITIZEN_TOKEN}"},
+        json={
+            "title": "Water leak + road collapse",
+            "description": "Requires both water supply and road repair.",
+            "category_id": cats[0]["id"],
+            "severity": "critical",
+            "latitude": 22.57,
+            "longitude": 88.42,
+        },
+    )
+    assert issue_res.status_code == 201
+    issue_id = issue_res.json()["id"]
+
+    client.patch(
+        f"/api/v1/issues/{issue_id}/status",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}"},
+        json={"status": "verified"},
+    )
+    client.post(
+        "/api/v1/assignments",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}"},
+        json={
+            "issue_id": issue_id,
+            "department_id": depts[0]["id"],
+            "worker_id": "33333333-3333-3333-3333-333333333333",
+        },
+    )
+    client.patch(
+        f"/api/v1/issues/{issue_id}/status",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}"},
+        json={"status": "in_progress"},
+    )
+    client.patch(
+        f"/api/v1/issues/{issue_id}/status",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}"},
+        json={"status": "resolved"},
+    )
+    coord_res = client.post(
+        "/api/v1/government/coordinations",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}"},
+        json={
+            "issue_id": issue_id,
+            "department_id": depts[0]["id"],
+            "role_type": "supporting",
+            "task_description": "Resurface road after pipe repair",
+        },
+    )
+    assert coord_res.status_code == 201
+    coord_id = coord_res.json()["id"]
+
+    # Closing must fail while supporting task is incomplete
+    blocked_close = client.patch(
+        f"/api/v1/issues/{issue_id}/status",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}"},
+        json={"status": "closed"},
+    )
+    assert blocked_close.status_code == 400
+
+    # Complete supporting task -> citizen confirm closes cleanly
+    client.patch(
+        f"/api/v1/government/coordinations/{coord_id}",
+        headers={"Authorization": f"Bearer {ADMIN_TOKEN}"},
+        json={"status": "completed"},
+    )
+    confirm_res = client.post(
+        f"/api/v1/issues/{issue_id}/citizen-verify",
+        headers={"Authorization": f"Bearer {CITIZEN_TOKEN}"},
+        json={"action": "confirm"},
+    )
+    assert confirm_res.status_code == 200
+    assert confirm_res.json()["status"] == "closed"

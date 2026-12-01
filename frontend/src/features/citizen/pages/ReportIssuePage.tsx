@@ -23,12 +23,42 @@ export function ReportIssuePage() {
   >([]);
   const [photos, setPhotos] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
     queryFn: async () => (await api.get<IssueCategory[]>('/categories')).data,
   });
+
+  const handleAiPolish = async () => {
+    if (!title.trim() && !description.trim()) {
+      toast.info('Type a short title or a few rough words first.');
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const res = await api.post<{ title?: string | null; text: string; source: string }>(
+        '/ml/draft-text',
+        {
+          mode: 'issue_report',
+          title: title.trim() || null,
+          draft: description.trim() || null,
+        },
+      );
+      if (res.data.title && !title.trim()) setTitle(res.data.title);
+      setDescription(res.data.text);
+      toast.success(
+        res.data.source === 'gemini'
+          ? 'Description polished with Gemini AI.'
+          : 'Description formatted.',
+      );
+    } catch {
+      toast.error('Unable to polish description right now.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const handleAiSuggest = async () => {
     if (description.trim().length < 10) {
@@ -213,14 +243,25 @@ export function ReportIssuePage() {
                 placeholder="Describe the problem, safety impact, and nearby landmarks..."
                 className="mt-1 w-full rounded-lg border border-[#E5EBE7] px-3 py-2 text-sm focus:border-[#176B4D] focus:outline-none"
               />
-              <button
-                type="button"
-                onClick={handleAiSuggest}
-                className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#176B4D] hover:underline"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Auto-suggest category &amp; priority (AI)
-              </button>
+              <div className="mt-2 flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={handleAiSuggest}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#176B4D] hover:underline"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Auto-suggest category &amp; priority (AI)
+                </button>
+                <button
+                  type="button"
+                  disabled={aiLoading}
+                  onClick={handleAiPolish}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#176B4D] hover:underline disabled:opacity-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {aiLoading ? 'Polishing...' : 'Polish Description with AI'}
+                </button>
+              </div>
               {aiSuggestion && (
                 <p className="mt-1 text-xs text-[#2E8B68]">{aiSuggestion}</p>
               )}

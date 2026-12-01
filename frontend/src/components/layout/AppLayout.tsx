@@ -2,23 +2,26 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   BarChart3,
   Bell,
-  Building2,
+  Bot,
   ClipboardList,
   Compass,
+  FileBarChart,
   FilePlus2,
+  GitMerge,
+  HardHat,
   History,
+  Landmark,
   LayoutDashboard,
   LogOut,
+  Map as MapIcon,
   MapPin,
   Menu,
-  ScrollText,
+  Scale,
   SearchCheck,
   Shield,
   User,
-  Users,
   Wrench,
   X,
 } from 'lucide-react';
@@ -78,17 +81,19 @@ export function AppLayout() {
     { to: '/worker/map', label: 'Route & Site Map', icon: MapPin, show: isActive && profile?.role === 'field_worker', badge: 0 },
     { to: '/worker/history', label: 'Completed History', icon: History, show: isActive && profile?.role === 'field_worker', badge: 0 },
 
-    // Administrator
+    // Government Command Centre & Admin Operations (Compact)
+    { to: '/government/dashboard', label: 'Command Centre', icon: Landmark, show: isActive && profile?.role === 'administrator', badge: 0 },
     { to: '/admin', label: 'Admin Triage', icon: Shield, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/admin/map', label: 'Operations Map', icon: MapPin, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/admin/sla', label: 'SLA & Escalations', icon: AlertTriangle, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/admin/users', label: 'Users & Approvals', icon: Users, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/admin/departments', label: 'Departments', icon: Building2, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/admin/audit-logs', label: 'Audit Logs', icon: ScrollText, show: isActive && profile?.role === 'administrator', badge: 0 },
+    { to: '/government/wards', label: 'Wards & Ops Map', icon: MapIcon, show: isActive && profile?.role === 'administrator', badge: 0 },
+    { to: '/government/coordination', label: 'Dept Coordination', icon: GitMerge, show: isActive && profile?.role === 'administrator', badge: 0 },
+    { to: '/government/workforce', label: 'Workforce & Users', icon: HardHat, show: isActive && profile?.role === 'administrator', badge: 0 },
+    { to: '/government/accountability', label: 'Accountability & SLA', icon: Scale, show: isActive && profile?.role === 'administrator', badge: 0 },
+    { to: '/government/ai-governance', label: 'AI Governance', icon: Bot, show: isActive && profile?.role === 'administrator', badge: 0 },
+    { to: '/government/reports', label: 'Reports & Analytics', icon: FileBarChart, show: isActive && profile?.role === 'administrator', badge: 0 },
 
     // Shared Authenticated
     { to: '/notifications', label: 'Notifications', icon: Bell, show: isActive && Boolean(profile), badge: unreadCount },
-    { to: '/analytics', label: 'Analytics', icon: BarChart3, show: isActive && profile?.role !== 'citizen', badge: 0 },
+    { to: '/analytics', label: 'Analytics', icon: BarChart3, show: isActive && profile?.role === 'field_worker', badge: 0 },
     { to: '/profile', label: 'Profile', icon: User, show: isActive && Boolean(profile), badge: 0 },
   ].filter((item) => item.show);
 
@@ -105,7 +110,7 @@ export function AppLayout() {
           </Link>
         </div>
 
-        <nav className="flex-1 space-y-1 p-4" aria-label="Main navigation">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label="Main navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -223,7 +228,7 @@ export function AppLayout() {
       )}
 
       {/* Main Content */}
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-between border-b border-[#E5EBE7] bg-white px-4 lg:px-8">
           <div className="flex items-center gap-3">
             <button
@@ -290,7 +295,9 @@ export function AppLayout() {
                                 navigate(
                                   profile.role === 'field_worker'
                                     ? `/worker/tasks/${n.issue_id}`
-                                    : `/issues/${n.issue_id}`,
+                                    : profile.role === 'administrator'
+                                      ? `/admin/issues/${n.issue_id}`
+                                      : `/issues/${n.issue_id}`,
                                 );
                               }
                             }}
@@ -328,7 +335,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-8">
+        <main className="min-w-0 flex-1 p-4 lg:p-8">
           <Outlet />
         </main>
       </div>

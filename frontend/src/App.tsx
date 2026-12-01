@@ -41,10 +41,20 @@ import {
   AdminAuditLogsPage,
   AdminDashboardPage,
   AdminDepartmentsPage,
+  AdminIssueDetailPage,
   AdminMapPage,
   AdminSlaPage,
   AdminUsersPage,
 } from '@/features/admin';
+import {
+  GovernmentAIGovernancePage,
+  GovernmentAccountabilityPage,
+  GovernmentCoordinationPage,
+  GovernmentDashboardPage,
+  GovernmentReportsPage,
+  GovernmentWardsPage,
+  GovernmentWorkforcePage,
+} from '@/features/government';
 import { ProfilePage } from '@/features/profile/ProfilePage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { AnalyticsPage } from '@/features/analytics/AnalyticsPage';
@@ -343,6 +353,70 @@ export function App() {
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
                   <AdminSlaPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/issues/:id"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <AdminIssueDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/government/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/government/wards"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentWardsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/government/coordination"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentCoordinationPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/government/workforce"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentWorkforcePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/government/accountability"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentAccountabilityPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/government/ai-governance"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentAIGovernancePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/government/reports"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentReportsPage />
                 </ProtectedRoute>
               }
             />

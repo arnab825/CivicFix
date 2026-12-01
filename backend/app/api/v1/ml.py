@@ -1,5 +1,7 @@
 import json
 import math
+import re
+from datetime import datetime, timezone
 from uuid import UUID
 
 import httpx
@@ -12,10 +14,13 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import require_roles
-from app.models.issue import Issue, IssueSeverity
-from app.models.operations import Assignment, AssignmentStatus
+from app.core.security import get_current_user, require_roles
+from app.models.government import AIDecisionLog, HumanDecisionStatus
+from app.models.issue import Issue, IssueSeverity, IssueStatus, IssueStatusHistory
+from app.models.operations import Assignment, AssignmentStatus, AuditLog
 from app.models.user import Department, Profile, UserRole
+from app.services.email_service import send_email_notification
+from app.services.issue_service import create_notification, log_audit
 
 router = APIRouter(prefix="/ml", tags=["AI/ML (Optional)"])
 
@@ -41,6 +46,12 @@ _vectorizer = TfidfVectorizer(stop_words="english")
 _X_train = _vectorizer.fit_transform([t for t, _ in _TRAINING_SAMPLES])
 _y_train = [label for _, label in _TRAINING_SAMPLES]
 _classifier = MultinomialNB().fit(_X_train, _y_train)
+_model_stats: dict[str, object] = {
+    "total_samples": len(_TRAINING_SAMPLES),
+    "db_samples": 0,
+    "categories_learned": len(set(_y_train)),
+    "trained_at": datetime.now(timezone.utc).isoformat(),
+}
 
 
 class ClassifyRequest(BaseModel):
@@ -334,4 +345,665 @@ def recommend_assignment(
         worker_name=chosen_worker.full_name if chosen_worker else None,
         active_tasks_for_worker=chosen_load,
         reason="; ".join(reason_parts) if reason_parts else "No active departments or workers available.",
+    )
+
+
+_SUSPICIOUS_PATTERNS = re.compile(
+    r"(<script|javascript:|onerror=|onload=|drop\s+table|union\s+select|ransom|bitcoin|wallet|http[s]?://bit\.ly|tinyurl\.com|free\s+money|casino)",
+    re.IGNORECASE,
+)
+_CRITICAL_KEYWORDS = re.compile(
+    r"(live\s+wire|electrocution|collapse|fire|gas\s+leak|sinkhole|major\s+accident|hospital|school)",
+    re.IGNORECASE,
+)
+_DISPOSABLE_DOMAINS = {
+    "tempmail.com",
+    "mailinator.com",
+    "guerrillamail.com",
+    "10minutemail.com",
+    "yopmail.com",
+    "trashmail.com",
+}
+_SEV_RANK = {
+    IssueSeverity.CRITICAL.value: 0,
+    IssueSeverity.HIGH.value: 1,
+    IssueSeverity.MEDIUM.value: 2,
+    IssueSeverity.LOW.value: 3,
+}
+
+
+class AutoTriageAction(BaseModel):
+    issue_id: UUID
+    report_code: str
+    outcome: str
+    department: str | None = None
+    worker: str | None = None
+    reason: str
+
+
+class AutoTriageResponse(BaseModel):
+    processed: int
+    verified_and_assigned: int
+    flagged_rejected: int
+    actions: list[AutoTriageAction]
+
+
+class UserRiskOut(BaseModel):
+    user_id: UUID
+    email: str
+    full_name: str
+    role: str
+    risk_level: str
+    score: int
+    reasons: list[str]
+    auto_action: str | None = None
+
+
+class ScreenUsersRequest(BaseModel):
+    auto_enforce: bool = False
+
+
+class ScreenUsersResponse(BaseModel):
+    scanned: int
+    high_risk: int
+    flagged_users: list[UserRiskOut]
+
+
+def _is_suspicious_text(text: str) -> str | None:
+    if _SUSPICIOUS_PATTERNS.search(text):
+        return "Detected suspicious/malicious link or injection pattern"
+    words = text.split()
+    if len(words) < 2 or len(text.strip()) < 10:
+        return "Insufficient or gibberish report content"
+    if re.search(r"(.)\1{7,}", text):
+        return "Repeated spam character sequence detected"
+    return None
+
+
+@router.post("/auto-triage", response_model=AutoTriageResponse)
+def run_ai_auto_triage(
+    _admin: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+) -> AutoTriageResponse:
+    """
+    Autonomous AI Triage & Dispatch Agent:
+    1. Processes pending reports in priority order (Critical -> High -> Medium -> Low).
+    2. Screens for spam/malicious/ransomware content (auto-rejects, warns/bans repeat offenders, emails user).
+    3. Verifies legitimate reports and auto-assigns to best matching department + lowest-workload worker.
+    """
+    pending_issues = (
+        db.query(Issue)
+        .options(joinedload(Issue.category), joinedload(Issue.reporter))
+        .filter(Issue.status.in_([IssueStatus.SUBMITTED.value, IssueStatus.UNDER_REVIEW.value]))
+        .all()
+    )
+    pending_issues.sort(key=lambda i: (_SEV_RANK.get(i.severity, 9), i.created_at))
+    batch = pending_issues[:25]
+
+    departments = db.query(Department).filter(Department.is_active.is_(True)).all()
+    workers = (
+        db.query(Profile)
+        .filter(Profile.role == UserRole.FIELD_WORKER.value, Profile.is_active.is_(True))
+        .all()
+    )
+    open_assignments = (
+        db.query(Assignment)
+        .filter(Assignment.status.in_([AssignmentStatus.PENDING.value, AssignmentStatus.ACCEPTED.value]))
+        .all()
+    )
+    load_map: dict[UUID, int] = {}
+    for a in open_assignments:
+        load_map[a.worker_id] = load_map.get(a.worker_id, 0) + 1
+
+    actions: list[AutoTriageAction] = []
+    verified_and_assigned = 0
+    flagged_rejected = 0
+
+    for issue in batch:
+        combined = f"{issue.title} {issue.description}"
+        spam_reason = _is_suspicious_text(combined)
+        if spam_reason:
+            prev = issue.status
+            issue.status = IssueStatus.REJECTED.value
+            db.add(
+                IssueStatusHistory(
+                    issue_id=issue.id,
+                    from_status=prev,
+                    to_status=IssueStatus.REJECTED.value,
+                    changed_by=_admin.id,
+                    note=f"AI Agent auto-rejected: {spam_reason}",
+                )
+            )
+            if issue.reporter:
+                warn_count = (
+                    db.query(AuditLog)
+                    .filter(AuditLog.entity_id == issue.reporter.id, AuditLog.action == "user.warned")
+                    .count()
+                )
+                if warn_count >= 2:
+                    issue.reporter.is_active = False
+                    log_audit(
+                        db,
+                        _admin.id,
+                        "user.banned",
+                        "profile",
+                        issue.reporter.id,
+                        {"reason": f"Auto-banned by AI Agent: {spam_reason}"},
+                    )
+                    send_email_notification(
+                        issue.reporter.email,
+                        "CivicFix: Account Suspended by Security Screening",
+                        f"Your account was suspended after repeated suspicious submissions ({spam_reason}).",
+                    )
+                else:
+                    create_notification(
+                        db,
+                        issue.reporter.id,
+                        issue.id,
+                        "moderation_warning",
+                        "Report Flagged by AI Safety",
+                        f"Report {issue.report_code} was rejected: {spam_reason}.",
+                    )
+                    log_audit(
+                        db,
+                        _admin.id,
+                        "user.warned",
+                        "profile",
+                        issue.reporter.id,
+                        {"reason": spam_reason},
+                    )
+                    send_email_notification(
+                        issue.reporter.email,
+                        "CivicFix: Report Flagged Warning",
+                        f"Your report {issue.report_code} was flagged and rejected ({spam_reason}).",
+                    )
+            db.add(
+                AIDecisionLog(
+                    issue_id=issue.id,
+                    organization_id=issue.organization_id,
+                    action_type="suspicious_content_flag",
+                    recommended_priority=issue.severity,
+                    confidence=0.92,
+                    model_version="civicfix-ml-v1",
+                    human_decision=HumanDecisionStatus.PENDING.value,
+                )
+            )
+            flagged_rejected += 1
+            actions.append(
+                AutoTriageAction(
+                    issue_id=issue.id,
+                    report_code=issue.report_code,
+                    outcome="flagged_rejected",
+                    reason=spam_reason,
+                )
+            )
+            continue
+
+        # Escalate severity if emergency hazard keywords are present
+        if _CRITICAL_KEYWORDS.search(combined) and issue.severity != IssueSeverity.CRITICAL.value:
+            issue.severity = IssueSeverity.CRITICAL.value
+
+        # Step A: Verify
+        prev_status = issue.status
+        issue.status = IssueStatus.VERIFIED.value
+        db.add(
+            IssueStatusHistory(
+                issue_id=issue.id,
+                from_status=prev_status,
+                to_status=IssueStatus.VERIFIED.value,
+                changed_by=_admin.id,
+                note="Verified automatically by AI Triage Agent.",
+            )
+        )
+
+        # Step B: Match Department & Lowest-Load Worker
+        slug = issue.category.slug if issue.category else ""
+        chosen_dept: Department | None = None
+        for kw in _SLUG_TO_DEPT_KEYWORDS.get(slug, []):
+            chosen_dept = next((d for d in departments if kw in d.name.lower()), None)
+            if chosen_dept:
+                break
+        if chosen_dept is None and departments:
+            chosen_dept = departments[0]
+
+        chosen_worker: Profile | None = None
+        if chosen_dept and workers:
+            chosen_worker = min(
+                workers,
+                key=lambda w: (0 if w.department_id == chosen_dept.id else 1, load_map.get(w.id, 0)),
+            )
+            load_map[chosen_worker.id] = load_map.get(chosen_worker.id, 0) + 1
+            issue.department_id = chosen_dept.id
+            issue.assigned_worker_id = chosen_worker.id
+            issue.status = IssueStatus.ASSIGNED.value
+
+            db.add(
+                Assignment(
+                    issue_id=issue.id,
+                    worker_id=chosen_worker.id,
+                    assigned_by=_admin.id,
+                    status=AssignmentStatus.PENDING.value,
+                    notes=f"Auto-dispatched by AI Agent ({chosen_dept.name}).",
+                )
+            )
+            db.add(
+                IssueStatusHistory(
+                    issue_id=issue.id,
+                    from_status=IssueStatus.VERIFIED.value,
+                    to_status=IssueStatus.ASSIGNED.value,
+                    changed_by=_admin.id,
+                    note=f"AI Agent assigned to {chosen_worker.full_name} ({chosen_dept.name}).",
+                )
+            )
+            create_notification(
+                db,
+                chosen_worker.id,
+                issue.id,
+                "assignment_created",
+                "New AI-Dispatched Task",
+                f"You were assigned {issue.report_code}: {issue.title}.",
+            )
+            create_notification(
+                db,
+                issue.reporter_id,
+                issue.id,
+                "issue_assigned",
+                "Report Verified & Assigned",
+                f"Your report {issue.report_code} was verified and assigned to {chosen_dept.name}.",
+            )
+
+        log_audit(
+            db,
+            _admin.id,
+            "ai_agent.auto_dispatched",
+            "issue",
+            issue.id,
+            {
+                "department": chosen_dept.name if chosen_dept else None,
+                "worker": chosen_worker.full_name if chosen_worker else None,
+            },
+        )
+        db.add(
+            AIDecisionLog(
+                issue_id=issue.id,
+                organization_id=issue.organization_id,
+                action_type="auto_triage",
+                recommended_category=slug or None,
+                recommended_priority=issue.severity,
+                recommended_department_id=chosen_dept.id if chosen_dept else None,
+                recommended_worker_id=chosen_worker.id if chosen_worker else None,
+                confidence=0.88,
+                model_version="civicfix-ml-v1",
+                human_decision=HumanDecisionStatus.PENDING.value,
+            )
+        )
+        verified_and_assigned += 1
+        actions.append(
+            AutoTriageAction(
+                issue_id=issue.id,
+                report_code=issue.report_code,
+                outcome="verified_and_assigned" if chosen_worker else "verified",
+                department=chosen_dept.name if chosen_dept else None,
+                worker=chosen_worker.full_name if chosen_worker else None,
+                reason="Verified & dispatched by AI Agent",
+            )
+        )
+
+    db.commit()
+    return AutoTriageResponse(
+        processed=len(batch),
+        verified_and_assigned=verified_and_assigned,
+        flagged_rejected=flagged_rejected,
+        actions=actions,
+    )
+
+
+@router.post("/screen-users", response_model=ScreenUsersResponse)
+def screen_users_with_ai(
+    payload: ScreenUsersRequest,
+    _admin: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+) -> ScreenUsersResponse:
+    """Scan citizen and field worker accounts for suspicious/spam/policy risk signals."""
+    users = db.query(Profile).filter(Profile.role != UserRole.ADMINISTRATOR.value).all()
+    logs = db.query(AuditLog).all()
+    rejected_issues = db.query(Issue).filter(Issue.status == IssueStatus.REJECTED.value).all()
+
+    warn_map: dict[UUID, int] = {}
+    for l in logs:
+        if l.entity_id and l.action == "user.warned":
+            warn_map[l.entity_id] = warn_map.get(l.entity_id, 0) + 1
+
+    rejected_map: dict[UUID, int] = {}
+    for i in rejected_issues:
+        rejected_map[i.reporter_id] = rejected_map.get(i.reporter_id, 0) + 1
+
+    results: list[UserRiskOut] = []
+    high_risk_count = 0
+
+    for u in users:
+        score = 0
+        reasons: list[str] = []
+        domain = u.email.split("@")[-1].lower() if "@" in u.email else ""
+
+        if domain in _DISPOSABLE_DOMAINS:
+            score += 50
+            reasons.append(f"Disposable email domain ({domain})")
+        if _SUSPICIOUS_PATTERNS.search(u.full_name):
+            score += 60
+            reasons.append("Suspicious characters/pattern in display name")
+        warns = warn_map.get(u.id, 0)
+        if warns > 0:
+            score += min(warns * 25, 60)
+            reasons.append(f"{warns} prior policy warning(s)")
+        rej = rejected_map.get(u.id, 0)
+        if rej > 0:
+            score += min(rej * 20, 40)
+            reasons.append(f"{rej} rejected/spam report(s)")
+        if u.role == UserRole.FIELD_WORKER.value and not u.phone:
+            score += 15
+            reasons.append("Worker has no verified phone number")
+
+        level = "high" if score >= 50 else "medium" if score >= 20 else "low"
+        auto_action: str | None = None
+
+        if level == "high":
+            high_risk_count += 1
+            if payload.auto_enforce and u.is_active:
+                u.is_active = False
+                auto_action = "auto_banned"
+                log_audit(
+                    db,
+                    _admin.id,
+                    "user.banned",
+                    "profile",
+                    u.id,
+                    {"reason": f"AI Security Scan high-risk ({'; '.join(reasons)})"},
+                )
+                send_email_notification(
+                    u.email,
+                    "CivicFix: Account Suspended",
+                    f"Your account was suspended by CivicFix AI security screening.\nReasons: {'; '.join(reasons)}",
+                )
+
+        results.append(
+            UserRiskOut(
+                user_id=u.id,
+                email=u.email,
+                full_name=u.full_name,
+                role=u.role,
+                risk_level=level,
+                score=min(score, 100),
+                reasons=reasons or ["No risk signals detected"],
+                auto_action=auto_action,
+            )
+        )
+
+    if payload.auto_enforce:
+        db.commit()
+
+    results.sort(key=lambda r: -r.score)
+    return ScreenUsersResponse(
+        scanned=len(users),
+        high_risk=high_risk_count,
+        flagged_users=results,
+    )
+
+
+class RetrainResponse(BaseModel):
+    total_samples: int
+    db_samples: int
+    baseline_samples: int
+    categories_learned: int
+    trained_at: str
+
+
+class AnalyticsInsightsResponse(BaseModel):
+    predicted_next_month_reports: int
+    top_hotspot_category: str | None = None
+    bottleneck_summary: str
+    recommendations: list[str]
+    model_samples: int
+    model_categories: int
+    trained_at: str
+
+
+@router.post("/retrain", response_model=RetrainResponse)
+def retrain_classifier(
+    _admin: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+) -> RetrainResponse:
+    """Retrain the TF-IDF + MultinomialNB issue classifier using real verified/resolved database reports."""
+    global _vectorizer, _classifier
+
+    db_issues = (
+        db.query(Issue)
+        .options(joinedload(Issue.category))
+        .filter(Issue.status != IssueStatus.REJECTED.value)
+        .all()
+    )
+    db_pairs = [
+        (f"{i.title} {i.description}", i.category.slug)
+        for i in db_issues
+        if i.category and i.category.slug
+    ]
+
+    combined = list(_TRAINING_SAMPLES) + db_pairs
+    texts = [t for t, _ in combined]
+    labels = [lbl for _, lbl in combined]
+
+    new_vec = TfidfVectorizer(stop_words="english")
+    X = new_vec.fit_transform(texts)
+    new_clf = MultinomialNB().fit(X, labels)
+
+    _vectorizer = new_vec
+    _classifier = new_clf
+    trained_at = datetime.now(timezone.utc).isoformat()
+    _model_stats.update(
+        {
+            "total_samples": len(combined),
+            "db_samples": len(db_pairs),
+            "categories_learned": len(set(labels)),
+            "trained_at": trained_at,
+        }
+    )
+
+    log_audit(
+        db,
+        _admin.id,
+        "ml.model_retrained",
+        "ml_model",
+        None,
+        {"total_samples": len(combined), "db_samples": len(db_pairs)},
+    )
+    db.commit()
+
+    return RetrainResponse(
+        total_samples=len(combined),
+        db_samples=len(db_pairs),
+        baseline_samples=len(_TRAINING_SAMPLES),
+        categories_learned=len(set(labels)),
+        trained_at=trained_at,
+    )
+
+
+@router.get("/analytics-insights", response_model=AnalyticsInsightsResponse)
+def get_ai_analytics_insights(
+    current_user: Profile = Depends(require_roles(UserRole.ADMINISTRATOR, UserRole.FIELD_WORKER)),
+    db: Session = Depends(get_db),
+) -> AnalyticsInsightsResponse:
+    """Generate predictive monthly volume, hotspot category, and bottleneck insights for Analytics."""
+    query = db.query(Issue).options(joinedload(Issue.category), joinedload(Issue.department))
+    if current_user.role == UserRole.FIELD_WORKER.value:
+        query = query.filter(Issue.assigned_worker_id == current_user.id)
+    issues = query.order_by(Issue.created_at.asc()).all()
+
+    month_counts: dict[str, int] = {}
+    cat_counts: dict[str, int] = {}
+    open_by_cat: dict[str, int] = {}
+    for i in issues:
+        m = i.created_at.strftime("%Y-%m")
+        month_counts[m] = month_counts.get(m, 0) + 1
+        cname = i.category.name if i.category else "Uncategorized"
+        cat_counts[cname] = cat_counts.get(cname, 0) + 1
+        if i.status not in {IssueStatus.RESOLVED.value, IssueStatus.CLOSED.value, IssueStatus.REJECTED.value}:
+            open_by_cat[cname] = open_by_cat.get(cname, 0) + 1
+
+    counts_series = [month_counts[m] for m in sorted(month_counts)]
+    if len(counts_series) >= 2:
+        delta = counts_series[-1] - counts_series[-2]
+        predicted = max(0, round(counts_series[-1] + 0.5 * delta))
+    elif counts_series:
+        predicted = counts_series[-1]
+    else:
+        predicted = 0
+
+    top_cat = max(cat_counts.items(), key=lambda x: x[1])[0] if cat_counts else None
+    bottleneck_cat = max(open_by_cat.items(), key=lambda x: x[1]) if open_by_cat else None
+
+    bottleneck_summary = (
+        f"{bottleneck_cat[0]} has the highest open backlog ({bottleneck_cat[1]} active issue(s))."
+        if bottleneck_cat
+        else "No active backlog bottlenecks detected."
+    )
+
+    recommendations: list[str] = []
+    if top_cat:
+        recommendations.append(
+            f"Prioritize crew readiness for {top_cat} — currently the #1 recurring category."
+        )
+    if predicted > (counts_series[-1] if counts_series else 0):
+        recommendations.append(
+            f"Forecast projects ~{predicted} reports next month (upward trend); pre-allocate field capacity."
+        )
+    else:
+        recommendations.append(
+            f"Forecast projects ~{predicted} reports next month based on historical reporting velocity."
+        )
+    if int(_model_stats["db_samples"]) == 0 and current_user.role == UserRole.ADMINISTRATOR.value:
+        recommendations.append(
+            "Click 'Retrain AI Model' to train the classifier on your live database reports."
+        )
+
+    return AnalyticsInsightsResponse(
+        predicted_next_month_reports=predicted,
+        top_hotspot_category=top_cat,
+        bottleneck_summary=bottleneck_summary,
+        recommendations=recommendations,
+        model_samples=int(_model_stats["total_samples"]),
+        model_categories=int(_model_stats["categories_learned"]),
+        trained_at=str(_model_stats["trained_at"]),
+    )
+
+
+class DraftTextRequest(BaseModel):
+    mode: str = Field(..., pattern="^(issue_report|coordination_task|field_note)$")
+    title: str | None = None
+    draft: str | None = None
+    issue_id: UUID | None = None
+    department_name: str | None = None
+
+
+class DraftTextResponse(BaseModel):
+    title: str | None = None
+    text: str
+    source: str
+
+
+@router.post("/draft-text", response_model=DraftTextResponse)
+def draft_text_with_ai(
+    payload: DraftTextRequest,
+    _user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DraftTextResponse:
+    """Use Gemini (with deterministic fallback) to draft or polish civic descriptions and coordination tasks."""
+    settings = get_settings()
+    issue_ctx = ""
+    issue_obj: Issue | None = None
+    if payload.issue_id:
+        issue_obj = db.query(Issue).filter(Issue.id == payload.issue_id).first()
+        if issue_obj:
+            issue_ctx = (
+                f"Issue Code: {issue_obj.report_code}\n"
+                f"Title: {issue_obj.title}\n"
+                f"Description: {issue_obj.description}\n"
+                f"Address: {issue_obj.address or 'Not specified'}\n"
+            )
+
+    draft = (payload.draft or "").strip()
+    title_in = (payload.title or "").strip()
+    dept_name = (payload.department_name or "Assigned Department").strip()
+
+    if payload.mode == "issue_report":
+        prompt = (
+            "You are a helpful civic reporting assistant. Turn the citizen's rough notes into a clear, "
+            "factual, polite public infrastructure complaint. Fix grammar/typos without inventing facts.\n"
+            f"Rough Title: {title_in or 'Not provided'}\n"
+            f"Rough Notes: {draft or title_in}\n"
+            'Return ONLY valid JSON: {"title": "<concise 6-12 word title>", "text": "<2-3 clear sentences>"}'
+        )
+    elif payload.mode == "coordination_task":
+        prompt = (
+            "You are a municipal operations coordinator. Write a clear, concise, typo-free interdepartmental "
+            f"work order (1-2 sentences) for the '{dept_name}' team based on the issue below.\n"
+            f"{issue_ctx}"
+            f"Admin Rough Note: {draft or 'None provided'}\n"
+            'Return ONLY valid JSON: {"text": "<1-2 actionable sentences>"}'
+        )
+    else:
+        prompt = (
+            "You are a municipal field operations assistant. Rewrite this rough field note into a clear, "
+            "professional status update (1-2 sentences).\n"
+            f"{issue_ctx}"
+            f"Field Note: {draft}\n"
+            'Return ONLY valid JSON: {"text": "<1-2 professional sentences>"}'
+        )
+
+    if settings.GEMINI_API_KEY:
+        try:
+            resp = httpx.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent",
+                params={"key": settings.GEMINI_API_KEY},
+                json={
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"temperature": 0.3, "maxOutputTokens": 250},
+                },
+                timeout=8.0,
+            )
+            if resp.status_code == 200:
+                raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+                cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.IGNORECASE | re.DOTALL).strip()
+                parsed = json.loads(cleaned)
+                text_out = str(parsed.get("text", "")).strip()
+                if text_out:
+                    return DraftTextResponse(
+                        title=str(parsed["title"]).strip() if parsed.get("title") else None,
+                        text=text_out,
+                        source="gemini",
+                    )
+        except Exception:
+            pass
+
+    # Deterministic fallback when Gemini is unavailable or rate-limited
+    if payload.mode == "issue_report":
+        base_title = title_in or (draft[:70] if draft else "Civic Infrastructure Issue")
+        base_text = draft or title_in or "Public infrastructure issue requiring inspection and repair."
+        polished = (
+            f"{base_text.rstrip('.')}. This condition poses a safety and accessibility concern for local "
+            "residents and commuters and requires municipal inspection and timely repair."
+        )
+        return DraftTextResponse(title=base_title[0].upper() + base_title[1:], text=polished, source="fallback")
+
+    if payload.mode == "coordination_task":
+        issue_ref = issue_obj.title if issue_obj else "the reported infrastructure issue"
+        loc_part = f" at {issue_obj.address}" if (issue_obj and issue_obj.address) else ""
+        note_part = f" Focus area: {draft}." if draft else ""
+        return DraftTextResponse(
+            text=f"Inspect and complete {dept_name} support work for {issue_ref}{loc_part} before final closure.{note_part}",
+            source="fallback",
+        )
+
+    return DraftTextResponse(
+        text=(draft.rstrip(".") + ".") if draft else "Site inspected and field work updated.",
+        source="fallback",
     )

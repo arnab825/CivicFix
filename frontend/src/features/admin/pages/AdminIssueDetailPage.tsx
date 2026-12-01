@@ -1,0 +1,306 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  MapPin,
+  MessageSquare,
+  Send,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { api } from '@/lib/api';
+import type { Issue, IssueComment, IssueStatusHistory } from '@/types';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { PriorityBadge } from '@/components/ui/PriorityBadge';
+import { MapPanel } from '@/components/map/MapPanel';
+import { IssueTimeline } from '@/components/issues/IssueTimeline';
+import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
+
+interface IssueDetail extends Issue {
+  status_history?: IssueStatusHistory[];
+  comments?: IssueComment[];
+}
+
+export function AdminIssueDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
+  const [commentText, setCommentText] = useState('');
+  const [isInternal, setIsInternal] = useState(true);
+
+  const { data: issue, isLoading, isError } = useQuery({
+    queryKey: ['admin-issue-detail', id],
+    queryFn: async () => (await api.get<IssueDetail>(`/issues/${id}`)).data,
+    enabled: Boolean(id),
+  });
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['admin-issue-detail', id] });
+    queryClient.invalidateQueries({ queryKey: ['admin-issues'] });
+  };
+
+  const transitionMutation = useMutation({
+    mutationFn: async (status: string) =>
+      api.patch(`/issues/${id}/status`, { status, note: `Updated by admin to ${status}` }),
+    onSuccess: () => {
+      toast.success('Issue status updated.');
+      refresh();
+    },
+    onError: () => toast.error('Failed to update status.'),
+  });
+
+  const commentMutation = useMutation({
+    mutationFn: async () =>
+      api.post(`/issues/${id}/comments`, {
+        content: commentText.trim(),
+        is_internal: isInternal,
+      }),
+    onSuccess: () => {
+      toast.success('Note added.');
+      setCommentText('');
+      refresh();
+    },
+    onError: () => toast.error('Failed to post note.'),
+  });
+
+  if (isLoading) return <LoadingSkeleton rows={6} />;
+
+  if (isError || !issue) {
+    return (
+      <div className="rounded-xl border border-[#E5EBE7] bg-white p-8 text-center">
+        <h1 className="text-lg font-semibold text-[#17231E]">Issue not found</h1>
+        <Link
+          to="/admin"
+          className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Admin Triage
+        </Link>
+      </div>
+    );
+  }
+
+  const beforePhotos = (issue.images ?? []).filter((img) => img.image_type !== 'after');
+  const afterPhotos = (issue.images ?? []).filter((img) => img.image_type === 'after');
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          to="/admin"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#68766F] hover:text-[#176B4D]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Admin Triage
+        </Link>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(issue.status === 'submitted' || issue.status === 'under_review') && (
+            <>
+              <button
+                type="button"
+                disabled={transitionMutation.isPending}
+                onClick={() => transitionMutation.mutate('verified')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B4D] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Verify
+              </button>
+              <button
+                type="button"
+                disabled={transitionMutation.isPending}
+                onClick={() => transitionMutation.mutate('rejected')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-3.5 py-2 text-xs font-medium text-[#D94B4B] hover:bg-[#D94B4B] hover:text-white disabled:opacity-50"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                Reject
+              </button>
+            </>
+          )}
+          {(issue.status === 'assigned' || issue.status === 'in_progress') && (
+            <button
+              type="button"
+              disabled={transitionMutation.isPending}
+              onClick={() => transitionMutation.mutate('resolved')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B4D] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Mark Resolved
+            </button>
+          )}
+          {issue.status === 'resolved' && (
+            <button
+              type="button"
+              disabled={transitionMutation.isPending}
+              onClick={() => transitionMutation.mutate('closed')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B4D] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Close Issue
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Issue Summary */}
+      <div className="rounded-xl border border-[#E5EBE7] bg-white p-6 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="font-mono text-xs font-medium text-[#68766F]">{issue.report_code}</span>
+          <div className="flex items-center gap-2">
+            <PriorityBadge severity={issue.severity} />
+            <StatusBadge status={issue.status} />
+          </div>
+        </div>
+        <h1 className="mt-3 text-xl font-bold text-[#17231E] sm:text-2xl">{issue.title}</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-[#68766F]">
+          <span className="inline-flex items-center gap-1">
+            <Calendar className="h-3.5 w-3.5" />
+            Reported {new Date(issue.created_at).toLocaleDateString()}
+          </span>
+          {issue.address && (
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="h-3.5 w-3.5 text-[#176B4D]" />
+              {issue.address}
+            </span>
+          )}
+          {issue.category && (
+            <span className="rounded-md bg-[#E8F1EC] px-2 py-0.5 font-medium text-[#176B4D]">
+              {issue.category.name}
+            </span>
+          )}
+        </div>
+        <p className="mt-4 text-sm leading-relaxed text-[#17231E]">{issue.description}</p>
+      </div>
+
+      {/* Evidence Photos */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+          <h2 className="text-sm font-semibold text-[#17231E]">
+            Reporter Evidence ({beforePhotos.length})
+          </h2>
+          {beforePhotos.length === 0 ? (
+            <p className="mt-3 text-xs text-[#68766F]">No initial photos uploaded.</p>
+          ) : (
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {beforePhotos.map((img) => (
+                <a key={img.id} href={img.public_url} target="_blank" rel="noreferrer">
+                  <img
+                    src={img.public_url}
+                    alt="Reporter evidence"
+                    className="h-32 w-full rounded-lg border border-[#E5EBE7] object-cover hover:opacity-90"
+                  />
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+          <h2 className="text-sm font-semibold text-[#17231E]">
+            Worker Completion Evidence ({afterPhotos.length})
+          </h2>
+          {afterPhotos.length === 0 ? (
+            <p className="mt-3 text-xs text-[#68766F]">No completion photos uploaded yet.</p>
+          ) : (
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {afterPhotos.map((img) => (
+                <a key={img.id} href={img.public_url} target="_blank" rel="noreferrer">
+                  <img
+                    src={img.public_url}
+                    alt="Completion evidence"
+                    className="h-32 w-full rounded-lg border border-[#E5EBE7] object-cover hover:opacity-90"
+                  />
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Map & Timeline */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold text-[#17231E]">Location</h2>
+          <MapPanel
+            issues={[issue]}
+            center={[issue.latitude, issue.longitude]}
+            zoom={15}
+            height="300px"
+          />
+        </div>
+        <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+          <h2 className="mb-4 text-sm font-semibold text-[#17231E]">Status Timeline</h2>
+          <IssueTimeline history={issue.status_history ?? []} />
+        </div>
+      </div>
+
+      {/* Staff Notes */}
+      <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+        <div className="flex items-center gap-2">
+          <MessageSquare className="h-4 w-4 text-[#176B4D]" />
+          <h2 className="text-sm font-semibold text-[#17231E]">Staff &amp; Citizen Notes</h2>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          {(issue.comments ?? []).length === 0 ? (
+            <p className="text-xs text-[#68766F]">No notes recorded yet.</p>
+          ) : (
+            (issue.comments ?? []).map((c) => (
+              <div key={c.id} className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] p-3">
+                <div className="flex items-center justify-between text-xs text-[#68766F]">
+                  <span className="font-medium text-[#17231E]">
+                    {c.author?.full_name ?? 'Staff'}
+                    {c.is_internal && (
+                      <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-[#D99A27]">
+                        Internal
+                      </span>
+                    )}
+                  </span>
+                  <span>{new Date(c.created_at).toLocaleString()}</span>
+                </div>
+                <p className="mt-1 text-sm text-[#17231E]">{c.content}</p>
+              </div>
+            ))
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!commentText.trim()) return;
+            commentMutation.mutate();
+          }}
+          className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center"
+        >
+          <input
+            type="text"
+            value={commentText}
+            onChange={(e) => setCommentText(e.target.value)}
+            placeholder="Add an administrative or dispatch note..."
+            className="flex-1 rounded-lg border border-[#E5EBE7] px-3 py-2 text-sm focus:border-[#176B4D] focus:outline-none"
+          />
+          <label className="inline-flex items-center gap-1.5 text-xs text-[#68766F]">
+            <input
+              type="checkbox"
+              checked={isInternal}
+              onChange={(e) => setIsInternal(e.target.checked)}
+              className="rounded border-[#E5EBE7]"
+            />
+            Internal only
+          </label>
+          <button
+            type="submit"
+            disabled={!commentText.trim() || commentMutation.isPending}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#176B4D] px-4 py-2 text-xs font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
+          >
+            <Send className="h-3.5 w-3.5" />
+            Post Note
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

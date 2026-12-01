@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Clock, ShieldCheck, Sparkles, UserPlus, Wrench, X, XCircle } from 'lucide-react';
+import { Bot, CheckCircle2, Clock, Eye, ShieldCheck, Sparkles, UserPlus, Wrench, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type { Department, Issue, Profile } from '@/types';
@@ -100,18 +101,50 @@ export function AdminDashboardPage() {
     },
   });
 
+  const autoTriageMutation = useMutation({
+    mutationFn: async () =>
+      (
+        await api.post<{
+          processed: number;
+          verified_and_assigned: number;
+          flagged_rejected: number;
+        }>('/ml/auto-triage')
+      ).data,
+    onSuccess: (res) => {
+      if (res.processed === 0) {
+        toast.info('AI Agent: No pending reports to triage right now.');
+      } else {
+        toast.success(
+          `AI Agent processed ${res.processed}: ${res.verified_and_assigned} verified & dispatched, ${res.flagged_rejected} flagged/rejected.`,
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ['admin-issues'] });
+      queryClient.invalidateQueries({ queryKey: ['audit-logs'] });
+    },
+    onError: () => toast.error('AI Auto-Triage failed.'),
+  });
+
   const needsVerify = issues.filter((i) => i.status === 'submitted' || i.status === 'under_review').length;
   const readyToAssign = issues.filter((i) => i.status === 'verified').length;
   const inProgressCount = issues.filter((i) => i.status === 'assigned' || i.status === 'in_progress').length;
   const resolvedCount = issues.filter((i) => i.status === 'resolved' || i.status === 'closed').length;
 
-  const filteredIssues = issues.filter((i) => {
-    if (tab === 'submitted') return i.status === 'submitted' || i.status === 'under_review';
-    if (tab === 'verified') return i.status === 'verified';
-    if (tab === 'active') return i.status === 'assigned' || i.status === 'in_progress';
-    if (tab === 'resolved') return i.status === 'resolved' || i.status === 'closed';
-    return true;
-  });
+  const severityOrder: Record<string, number> = {
+    critical: 0,
+    high: 1,
+    medium: 2,
+    low: 3,
+  };
+
+  const filteredIssues = issues
+    .filter((i) => {
+      if (tab === 'submitted') return i.status === 'submitted' || i.status === 'under_review';
+      if (tab === 'verified') return i.status === 'verified';
+      if (tab === 'active') return i.status === 'assigned' || i.status === 'in_progress';
+      if (tab === 'resolved') return i.status === 'resolved' || i.status === 'closed';
+      return true;
+    })
+    .sort((a, b) => (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9));
 
   return (
     <div className="space-y-6">
@@ -124,7 +157,17 @@ export function AdminDashboardPage() {
             Verify incoming reports, manage priorities, and dispatch field workers.
           </p>
         </div>
-        <div className="inline-flex flex-wrap rounded-lg border border-[#E5EBE7] bg-white p-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={autoTriageMutation.isPending}
+            onClick={() => autoTriageMutation.mutate()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B4D] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
+          >
+            <Bot className="h-3.5 w-3.5" />
+            {autoTriageMutation.isPending ? 'AI Triaging...' : `Run AI Auto-Triage (${needsVerify})`}
+          </button>
+          <div className="inline-flex flex-wrap rounded-lg border border-[#E5EBE7] bg-white p-1">
           {(
             [
               { id: 'all', label: 'All' },
@@ -145,6 +188,7 @@ export function AdminDashboardPage() {
               {t.label}
             </button>
           ))}
+          </div>
         </div>
       </div>
 
@@ -257,25 +301,27 @@ export function AdminDashboardPage() {
                     <StatusBadge status={issue.status} />
                   </td>
                   <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                    <div className="inline-flex items-center gap-2">
-                      {issue.status === 'submitted' && (
+                    <div className="inline-flex items-center gap-1.5">
+                      {(issue.status === 'submitted' || issue.status === 'under_review') && (
                         <>
                           <button
                             type="button"
+                            disabled={transitionMutation.isPending}
                             onClick={() =>
                               transitionMutation.mutate({ id: issue.id, status: 'verified' })
                             }
-                            className="inline-flex items-center gap-1 rounded-md bg-[#E8F1EC] px-2.5 py-1 text-xs font-medium text-[#176B4D] hover:bg-[#176B4D] hover:text-white"
+                            className="inline-flex items-center gap-1 rounded-md bg-[#E8F1EC] px-2.5 py-1 text-xs font-medium text-[#176B4D] hover:bg-[#176B4D] hover:text-white disabled:opacity-50"
                           >
                             <ShieldCheck className="h-3.5 w-3.5" />
                             Verify
                           </button>
                           <button
                             type="button"
+                            disabled={transitionMutation.isPending}
                             onClick={() =>
                               transitionMutation.mutate({ id: issue.id, status: 'rejected' })
                             }
-                            className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2.5 py-1 text-xs font-medium text-[#D94B4B] hover:bg-[#D94B4B] hover:text-white"
+                            className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2.5 py-1 text-xs font-medium text-[#D94B4B] hover:bg-[#D94B4B] hover:text-white disabled:opacity-50"
                           >
                             <XCircle className="h-3.5 w-3.5" />
                             Reject
@@ -292,6 +338,49 @@ export function AdminDashboardPage() {
                           Assign
                         </button>
                       )}
+                      {(issue.status === 'assigned' || issue.status === 'in_progress') && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void openAssignModal(issue)}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#E5EBE7] bg-white px-2.5 py-1 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+                          >
+                            <UserPlus className="h-3.5 w-3.5" />
+                            Reassign
+                          </button>
+                          <button
+                            type="button"
+                            disabled={transitionMutation.isPending}
+                            onClick={() =>
+                              transitionMutation.mutate({ id: issue.id, status: 'resolved' })
+                            }
+                            className="inline-flex items-center gap-1 rounded-md bg-[#E8F1EC] px-2.5 py-1 text-xs font-medium text-[#176B4D] hover:bg-[#176B4D] hover:text-white disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Resolve
+                          </button>
+                        </>
+                      )}
+                      {issue.status === 'resolved' && (
+                        <button
+                          type="button"
+                          disabled={transitionMutation.isPending}
+                          onClick={() =>
+                            transitionMutation.mutate({ id: issue.id, status: 'closed' })
+                          }
+                          className="inline-flex items-center gap-1 rounded-md bg-[#176B4D] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Close
+                        </button>
+                      )}
+                      <Link
+                        to={`/admin/issues/${issue.id}`}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#E5EBE7] px-2.5 py-1 text-xs font-medium text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        View
+                      </Link>
                     </div>
                   </td>
                 </tr>

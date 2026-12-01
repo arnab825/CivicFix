@@ -73,7 +73,7 @@ export function AdminMapPage() {
         {filtered.slice(0, 9).map((issue) => (
           <Link
             key={issue.id}
-            to={`/issues/${issue.id}`}
+            to={`/admin/issues/${issue.id}`}
             className="rounded-xl border border-[#E5EBE7] bg-white p-4 shadow-2xs transition-colors hover:border-[#176B4D]"
           >
             <div className="flex items-center justify-between gap-2">

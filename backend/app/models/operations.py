@@ -76,6 +76,9 @@ class SLAPolicy(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     __tablename__ = "sla_policies"
 
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     category_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("issue_categories.id", ondelete="CASCADE"), nullable=False
     )
@@ -91,6 +94,9 @@ class AuditLog(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     __tablename__ = "audit_logs"
 
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     actor_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True, index=True
     )

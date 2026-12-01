@@ -81,7 +81,9 @@ export function NotificationsPage() {
             const targetUrl = n.issue_id
               ? profile?.role === 'field_worker'
                 ? `/worker/tasks/${n.issue_id}`
-                : `/issues/${n.issue_id}`
+                : profile?.role === 'administrator'
+                  ? `/admin/issues/${n.issue_id}`
+                  : `/issues/${n.issue_id}`
               : null;
             return (
               <div

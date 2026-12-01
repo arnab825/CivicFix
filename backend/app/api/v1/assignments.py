@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -9,7 +10,7 @@ from app.models.issue import Issue, IssueStatus, IssueStatusHistory
 from app.models.operations import Assignment, AssignmentStatus
 from app.models.user import Profile, UserRole
 from app.schemas.operations import AssignmentCreate, AssignmentOut, AssignmentUpdate
-from app.services.issue_service import create_notification, log_audit
+from app.services.issue_service import create_notification, has_incomplete_coordinations, log_audit
 
 router = APIRouter(prefix="/assignments", tags=["Assignments"])
 
@@ -123,7 +124,14 @@ def update_assignment(
         if payload.status == AssignmentStatus.ACCEPTED:
             issue.status = IssueStatus.IN_PROGRESS.value
         elif payload.status == AssignmentStatus.COMPLETED:
+            if has_incomplete_coordinations(db, issue.id):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Cannot mark issue resolved while supporting department coordination tasks remain incomplete.",
+                )
             issue.status = IssueStatus.RESOLVED.value
+            issue.resolved_at = datetime.now(timezone.utc)
+            issue.resolution_verification_status = "pending_citizen"
         elif payload.status == AssignmentStatus.REJECTED:
             issue.status = IssueStatus.VERIFIED.value
             issue.assigned_worker_id = None

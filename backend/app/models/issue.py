@@ -72,6 +72,12 @@ class Issue(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     reporter_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    ward_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("wards.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     department_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("departments.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -81,6 +87,13 @@ class Issue(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     resolution_deadline: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    resolution_verification_status: Mapped[str | None] = mapped_column(
+        String(32), nullable=True, index=True
+    )
+    citizen_dispute_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     category: Mapped["IssueCategory"] = relationship("IssueCategory", back_populates="issues")
     department: Mapped["Department | None"] = relationship("Department", back_populates="issues")

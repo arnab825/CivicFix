@@ -1,3 +1,17 @@
+from app.models.government import (
+    AIDecisionLog,
+    CoordinationRoleType,
+    CoordinationStatus,
+    DepartmentCoordination,
+    Escalation,
+    EscalationLevel,
+    EscalationStatus,
+    HumanDecisionStatus,
+    Organization,
+    OrganizationMember,
+    OrgRole,
+    Ward,
+)
 from app.models.issue import (
     ImageType,
     Issue,
@@ -19,11 +33,19 @@ from app.models.operations import (
 from app.models.user import Department, Profile, UserRole
 
 __all__ = [
+    "AIDecisionLog",
     "Assignment",
     "AssignmentStatus",
     "AuditLog",
+    "CoordinationRoleType",
+    "CoordinationStatus",
     "Department",
+    "DepartmentCoordination",
+    "Escalation",
+    "EscalationLevel",
+    "EscalationStatus",
     "Feedback",
+    "HumanDecisionStatus",
     "ImageType",
     "Issue",
     "IssueCategory",
@@ -33,7 +55,11 @@ __all__ = [
     "IssueStatus",
     "IssueStatusHistory",
     "Notification",
+    "OrgRole",
+    "Organization",
+    "OrganizationMember",
     "Profile",
     "SLAPolicy",
     "UserRole",
+    "Ward",
 ]

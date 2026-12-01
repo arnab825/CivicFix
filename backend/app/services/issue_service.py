@@ -150,6 +150,21 @@ def create_issue(db: Session, payload: IssueCreate, reporter: Profile) -> Issue:
     return issue
 
 
+def has_incomplete_coordinations(db: Session, issue_id) -> bool:
+    """Return True if any supporting/primary coordination tasks for this issue are not completed."""
+    from app.models.government import CoordinationStatus, DepartmentCoordination
+
+    return (
+        db.query(DepartmentCoordination)
+        .filter(
+            DepartmentCoordination.issue_id == issue_id,
+            DepartmentCoordination.status != CoordinationStatus.COMPLETED.value,
+        )
+        .count()
+        > 0
+    )
+
+
 def transition_issue_status(
     db: Session,
     issue: Issue,
@@ -162,6 +177,12 @@ def transition_issue_status(
     if target_status == current_status:
         # Idempotent: avoid inserting duplicate timeline entries on double-clicks
         return issue
+
+    if target_status == IssueStatus.CLOSED.value and has_incomplete_coordinations(db, issue.id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot close issue while supporting department coordination tasks remain incomplete.",
+        )
 
     allowed = ALLOWED_TRANSITIONS.get(current_status, set())
     if target_status not in allowed:

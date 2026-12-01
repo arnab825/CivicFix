@@ -6,6 +6,7 @@ from app.api.v1 import (
     assignments,
     auth,
     departments,
+    government,
     issues,
     ml,
     notifications,
@@ -50,3 +51,4 @@ app.include_router(assignments.router, prefix=prefix)
 app.include_router(notifications.router, prefix=prefix)
 app.include_router(analytics.router, prefix=prefix)
 app.include_router(ml.router, prefix=prefix)
+app.include_router(government.router, prefix=prefix)

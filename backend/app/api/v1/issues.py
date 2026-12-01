@@ -1,9 +1,11 @@
 import hashlib
 import time
+from typing import Literal
 from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
@@ -293,3 +295,182 @@ def list_public_reviews(
         )
         for fb, prof in rows
     ]
+
+
+class CitizenVerifyRequest(BaseModel):
+    action: Literal["confirm", "dispute"]
+    reason: str | None = None
+
+
+@router.post("/{issue_id}/citizen-verify", response_model=IssueOut)
+def citizen_verify_resolution(
+    issue_id: UUID,
+    payload: CitizenVerifyRequest,
+    current_user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Issue:
+    """Allow the reporting citizen to confirm or dispute a resolved issue."""
+    from app.models.government import (
+        CoordinationStatus,
+        DepartmentCoordination,
+        Escalation,
+        EscalationLevel,
+    )
+    from app.models.issue import IssueStatusHistory
+    from app.services.issue_service import create_notification, log_audit
+
+    issue = db.query(Issue).filter(Issue.id == issue_id).first()
+    if issue is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found.")
+    if issue.reporter_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the reporting citizen can confirm or dispute resolution.",
+        )
+    if issue.status not in {IssueStatus.RESOLVED.value, IssueStatus.CLOSED.value}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Issue must be resolved before citizen verification.",
+        )
+
+    prev = issue.status
+    if payload.action == "confirm":
+        incomplete = (
+            db.query(DepartmentCoordination)
+            .filter(
+                DepartmentCoordination.issue_id == issue.id,
+                DepartmentCoordination.status != CoordinationStatus.COMPLETED.value,
+            )
+            .count()
+        )
+        if incomplete > 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Supporting department coordination tasks are still incomplete.",
+            )
+        issue.resolution_verification_status = "confirmed"
+        issue.status = IssueStatus.CLOSED.value
+        note = "Resolution confirmed by citizen."
+    else:
+        reason = (payload.reason or "").strip() or "Citizen disputed resolution quality."
+        issue.resolution_verification_status = "disputed"
+        issue.citizen_dispute_reason = reason
+        issue.status = IssueStatus.REOPENED.value
+        note = f"Citizen disputed resolution: {reason}"
+
+        if issue.organization_id:
+            db.add(
+                Escalation(
+                    issue_id=issue.id,
+                    organization_id=issue.organization_id,
+                    level=EscalationLevel.GOV_ADMIN.value,
+                    reason=note,
+                    escalated_by=current_user.id,
+                )
+            )
+        from app.models.operations import Assignment, AssignmentStatus
+
+        latest_assign = (
+            db.query(Assignment)
+            .filter(Assignment.issue_id == issue.id)
+            .order_by(Assignment.created_at.desc())
+            .first()
+        )
+        if latest_assign and latest_assign.status == AssignmentStatus.COMPLETED.value:
+            latest_assign.status = AssignmentStatus.ACCEPTED.value
+            latest_assign.notes = note
+        if issue.assigned_worker_id:
+            create_notification(
+                db,
+                issue.assigned_worker_id,
+                issue.id,
+                "resolution_disputed",
+                "Resolution Disputed by Citizen",
+                f"{issue.report_code} was reopened: {reason}",
+            )
+        admins = db.query(Profile).filter(Profile.role == UserRole.ADMINISTRATOR.value).all()
+        for adm in admins:
+            create_notification(
+                db,
+                adm.id,
+                issue.id,
+                "resolution_disputed",
+                "Citizen Disputed Resolution",
+                f"{issue.report_code}: {reason}",
+            )
+
+    db.add(
+        IssueStatusHistory(
+            issue_id=issue.id,
+            from_status=prev,
+            to_status=issue.status,
+            changed_by=current_user.id,
+            note=note,
+        )
+    )
+    log_audit(
+        db,
+        current_user.id,
+        f"issue.citizen_{payload.action}",
+        "issue",
+        issue.id,
+        {"reason": payload.reason},
+    )
+    db.commit()
+    db.refresh(issue)
+    return issue
+
+
+@router.get("/{issue_id}/coordinations")
+def get_issue_coordinations(
+    issue_id: UUID,
+    current_user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return ward and multi-department coordination progress for an issue."""
+    from app.models.government import DepartmentCoordination, Ward
+    from app.models.user import Department
+
+    issue = db.query(Issue).filter(Issue.id == issue_id).first()
+    if issue is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found.")
+    is_allowed = (
+        current_user.role == UserRole.ADMINISTRATOR.value
+        or issue.reporter_id == current_user.id
+        or issue.assigned_worker_id == current_user.id
+    )
+    if not is_allowed:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied.")
+
+    ward_name: str | None = None
+    if issue.ward_id:
+        ward = db.query(Ward).filter(Ward.id == issue.ward_id).first()
+        if ward:
+            ward_name = f"{ward.name} ({ward.code})"
+
+    coords = (
+        db.query(DepartmentCoordination)
+        .filter(DepartmentCoordination.issue_id == issue.id)
+        .order_by(DepartmentCoordination.created_at.asc())
+        .all()
+    )
+    dept_ids = {c.department_id for c in coords}
+    dept_map = (
+        {d.id: d for d in db.query(Department).filter(Department.id.in_(dept_ids)).all()}
+        if dept_ids
+        else {}
+    )
+    return {
+        "ward_name": ward_name,
+        "coordinations": [
+            {
+                "id": str(c.id),
+                "department_name": dept_map[c.department_id].name if c.department_id in dept_map else "Department",
+                "role_type": c.role_type,
+                "task_description": c.task_description,
+                "status": c.status,
+                "deadline": c.deadline.isoformat() if c.deadline else None,
+            }
+            for c in coords
+        ],
+    }

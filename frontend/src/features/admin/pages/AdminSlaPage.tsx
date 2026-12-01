@@ -94,7 +94,7 @@ export function AdminSlaPage() {
               enriched.map(({ issue, ageHours, targetHours, isOverdue }) => (
                 <tr key={issue.id} className="hover:bg-[#F8FAF9]">
                   <td className="px-4 py-3 font-mono text-xs text-[#176B4D]">
-                    <Link to={`/issues/${issue.id}`} className="hover:underline">
+                    <Link to={`/admin/issues/${issue.id}`} className="hover:underline">
                       {issue.report_code}
                     </Link>
                   </td>

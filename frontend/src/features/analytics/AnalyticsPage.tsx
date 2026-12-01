@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import {
   Bar,
   BarChart,
@@ -26,6 +27,7 @@ import {
   Lightbulb,
   RotateCcw,
   ShieldAlert,
+  Sparkles,
   Wrench,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -85,6 +87,7 @@ export function AnalyticsPage() {
     queryFn: async () => (await api.get<IssueCategory[]>('/categories')).data,
   });
 
+  const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ['analytics-dashboard', dateRange, categoryId, statusFilter, severityFilter, profile?.id, role],
     queryFn: async () => {
@@ -94,6 +97,41 @@ export function AnalyticsPage() {
       if (severityFilter) params.severity = severityFilter;
       return (await api.get<DashboardResponse>('/analytics/dashboard', { params })).data;
     },
+  });
+
+  const { data: aiInsights } = useQuery({
+    queryKey: ['ml-analytics-insights', profile?.id, role],
+    queryFn: async () =>
+      (
+        await api.get<{
+          predicted_next_month_reports: number;
+          top_hotspot_category: string | null;
+          bottleneck_summary: string;
+          recommendations: string[];
+          model_samples: number;
+          model_categories: number;
+          trained_at: string;
+        }>('/ml/analytics-insights')
+      ).data,
+    enabled: isAdmin || isWorker,
+  });
+
+  const retrainMutation = useMutation({
+    mutationFn: async () =>
+      (
+        await api.post<{
+          total_samples: number;
+          db_samples: number;
+          categories_learned: number;
+        }>('/ml/retrain')
+      ).data,
+    onSuccess: (res) => {
+      toast.success(
+        `AI model retrained on ${res.total_samples} samples (${res.db_samples} live DB reports).`,
+      );
+      queryClient.invalidateQueries({ queryKey: ['ml-analytics-insights'] });
+    },
+    onError: () => toast.error('Failed to retrain AI model.'),
   });
 
   const handleReset = () => {
@@ -568,6 +606,68 @@ export function AnalyticsPage() {
               </ul>
             </div>
           </div>
+
+          {/* 5b. AI Predictive Insights & Model Training */}
+          {aiInsights && (
+            <div className="rounded-xl border border-[#176B4D]/25 bg-gradient-to-br from-[#E8F1EC]/60 via-white to-white p-5 shadow-2xs space-y-4">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#176B4D]" />
+                  <h2 className="text-sm font-semibold text-[#17231E]">
+                    AI Predictive Forecast &amp; Model Intelligence
+                  </h2>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-xs text-[#68766F]">
+                    Classifier: <strong className="text-[#17231E]">{aiInsights.model_samples}</strong> samples ·{' '}
+                    <strong className="text-[#17231E]">{aiInsights.model_categories}</strong> categories
+                  </span>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      disabled={retrainMutation.isPending}
+                      onClick={() => retrainMutation.mutate()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B4D] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {retrainMutation.isPending ? 'Training...' : 'Retrain AI Model'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-[#E5EBE7] bg-white p-3">
+                  <div className="text-xs text-[#68766F]">Next Month Forecast</div>
+                  <div className="mt-1 text-lg font-bold text-[#176B4D]">
+                    ~{aiInsights.predicted_next_month_reports} reports
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[#E5EBE7] bg-white p-3">
+                  <div className="text-xs text-[#68766F]">Top Hotspot Category</div>
+                  <div className="mt-1 text-sm font-semibold text-[#17231E]">
+                    {aiInsights.top_hotspot_category ?? '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[#E5EBE7] bg-white p-3">
+                  <div className="text-xs text-[#68766F]">Bottleneck Alert</div>
+                  <div className="mt-1 text-xs font-medium text-[#17231E]">
+                    {aiInsights.bottleneck_summary}
+                  </div>
+                </div>
+              </div>
+
+              {aiInsights.recommendations.length > 0 && (
+                <ul className="space-y-1.5 text-xs text-[#17231E]">
+                  {aiInsights.recommendations.map((rec, i) => (
+                    <li key={i} className="rounded-md bg-white/80 px-3 py-2 border border-[#E5EBE7]">
+                      • {rec}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
           {/* 6. Role-specific Recent Activity Table */}
           <div className="overflow-x-auto rounded-xl border border-[#E5EBE7] bg-white shadow-2xs">

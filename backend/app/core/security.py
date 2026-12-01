@@ -149,3 +149,23 @@ def require_roles(*allowed_roles: UserRole | str):
         return current_user
 
     return _role_checker
+
+
+def resolve_user_organization_id(user: Profile, db: Session) -> UUID | None:
+    """
+    Resolve the user's active Organization ID without duplicating user accounts.
+    Checks OrganizationMember first, then Profile.organization_id.
+    """
+    from app.models.government import Organization, OrganizationMember
+
+    member = (
+        db.query(OrganizationMember)
+        .filter(OrganizationMember.user_id == user.id, OrganizationMember.is_active.is_(True))
+        .first()
+    )
+    if member:
+        return member.organization_id
+    if user.organization_id:
+        return user.organization_id
+    default_org = db.query(Organization).filter(Organization.is_active.is_(True)).first()
+    return default_org.id if default_org else None
