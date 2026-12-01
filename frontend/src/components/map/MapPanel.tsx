@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Circle,
   CircleMarker,
   MapContainer,
   Marker,
@@ -24,6 +25,16 @@ const defaultIcon = L.icon({
 });
 L.Marker.prototype.options.icon = defaultIcon;
 
+export interface MapZone {
+  id: string;
+  name: string;
+  code: string;
+  center_lat: number;
+  center_lng: number;
+  radius_km?: number;
+  isPreview?: boolean;
+}
+
 interface MapPanelProps {
   issues?: Issue[];
   center?: [number, number];
@@ -34,6 +45,7 @@ interface MapPanelProps {
   onSelectPosition?: (lat: number, lng: number) => void;
   userLocation?: [number, number] | null;
   routePositions?: [number, number][];
+  zones?: MapZone[];
 }
 
 function LocationPicker({
@@ -77,6 +89,7 @@ export function MapPanel({
   onSelectPosition,
   userLocation = null,
   routePositions,
+  zones = [],
 }: MapPanelProps) {
   const [userCenter, setUserCenter] = useState<[number, number]>(center ?? [20.5937, 78.9629]);
   const [detectedPos, setDetectedPos] = useState<[number, number] | null>(null);
@@ -161,6 +174,30 @@ export function MapPanel({
               pathOptions={{ color: '#176B4D', weight: 4, opacity: 0.85 }}
             />
           )}
+
+          {zones.map((z) => (
+            <Circle
+              key={z.id}
+              center={[z.center_lat, z.center_lng]}
+              radius={(z.radius_km ?? 2.5) * 1000}
+              pathOptions={{
+                color: '#176B4D',
+                weight: z.isPreview ? 2 : 1.5,
+                dashArray: z.isPreview ? '6 4' : undefined,
+                fillColor: '#176B4D',
+                fillOpacity: z.isPreview ? 0.14 : 0.08,
+              }}
+            >
+              <Popup>
+                <div className="text-xs">
+                  <div className="font-semibold text-[#17231E]">
+                    {z.name} ({z.code})
+                  </div>
+                  <div className="text-[#68766F]">Radius: {z.radius_km ?? 2.5} km</div>
+                </div>
+              </Popup>
+            </Circle>
+          ))}
 
           {selectable && onSelectPosition && <LocationPicker onSelect={onSelectPosition} />}
 

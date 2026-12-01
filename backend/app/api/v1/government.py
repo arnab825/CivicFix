@@ -1,5 +1,6 @@
 import csv
 import io
+import math
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -379,6 +380,15 @@ def list_wards(
     return db.query(Ward).filter(Ward.organization_id == org_id).order_by(Ward.code).all()
 
 
+def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
 @router.post("/wards", status_code=status.HTTP_201_CREATED)
 def create_ward(
     payload: WardCreate,
@@ -390,11 +400,41 @@ def create_ward(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No organization configured.")
     ward = Ward(organization_id=org_id, **payload.model_dump())
     db.add(ward)
+    db.flush()
+    if ward.center_lat is not None and ward.center_lng is not None:
+        radius = ward.radius_km or 2.5
+        unlinked = (
+            db.query(Issue)
+            .filter(
+                (Issue.organization_id == org_id) | (Issue.organization_id.is_(None)),
+                Issue.ward_id.is_(None),
+            )
+            .all()
+        )
+        for iss in unlinked:
+            if _haversine_km(ward.center_lat, ward.center_lng, iss.latitude, iss.longitude) <= radius:
+                iss.ward_id = ward.id
     db.commit()
     db.refresh(ward)
-    log_audit(db, current_user.id, "ward.created", "ward", ward.id, {"name": ward.name, "code": ward.code},)
+    log_audit(db, current_user.id, "ward.created", "ward", ward.id, {"name": ward.name, "code": ward.code})
     db.commit()
     return ward
+
+
+@router.delete("/wards/{ward_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_ward(
+    ward_id: UUID,
+    current_user: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+):
+    org_id = resolve_user_organization_id(current_user, db)
+    ward = db.query(Ward).filter(Ward.id == ward_id, Ward.organization_id == org_id).first()
+    if not ward:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ward not found.")
+    db.query(Issue).filter(Issue.ward_id == ward.id).update({"ward_id": None})
+    db.delete(ward)
+    log_audit(db, current_user.id, "ward.deleted", "ward", ward.id, {"code": ward.code})
+    db.commit()
 
 
 @router.patch("/wards/{ward_id}")
@@ -432,6 +472,19 @@ def ward_intelligence(
         .all()
     )
 
+    # Auto-link any unlinked issues within configured ward radii
+    changed = False
+    for iss in issues:
+        if iss.ward_id is None:
+            for w in wards:
+                if w.center_lat is not None and w.center_lng is not None:
+                    if _haversine_km(w.center_lat, w.center_lng, iss.latitude, iss.longitude) <= (w.radius_km or 2.5):
+                        iss.ward_id = w.id
+                        changed = True
+                        break
+    if changed:
+        db.commit()
+
     ward_summaries = []
     for w in wards:
         w_issues = [i for i in issues if i.ward_id == w.id]
@@ -447,6 +500,7 @@ def ward_intelligence(
                 "resolved": resolved,
                 "center_lat": w.center_lat,
                 "center_lng": w.center_lng,
+                "radius_km": w.radius_km or 2.5,
             }
         )
 
