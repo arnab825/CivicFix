@@ -31,6 +31,12 @@ export function ProfilePage() {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
+    if (isRecoveryRedirect) {
+      toast.success('Email link verified! Enter your new password below.');
+    }
+  }, [isRecoveryRedirect]);
+
+  useEffect(() => {
     if (resendCooldown <= 0) return;
     const timer = window.setInterval(() => {
       setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));

@@ -50,3 +50,35 @@ App URL: `http://localhost:5173`
   ```sql
   UPDATE profiles SET role = 'administrator' WHERE email = 'your-admin-email@example.com';
   ```
+
+## Project Structure
+
+```text
+CivicFix/
+├── backend/
+│   └── app/
+│       ├── api/v1/              # FastAPI routers (auth, users, issues, assignments, departments, analytics, notifications, ml)
+│       ├── core/                # Config, SQLAlchemy database, Supabase JWT & RBAC security
+│       ├── models/              # ORM models (user, issue, operations, mixins)
+│       ├── schemas/             # Pydantic request/response schemas
+│       ├── services/            # Business logic (issue lifecycle, notifications, audit, email)
+│       ├── tests/               # Pytest integration suite
+│       └── utils/seed.py        # Initial categories, departments & demo data seeder
+└── frontend/
+    └── src/
+        ├── components/          # Reusable UI (layout, map, issues timeline, badges, skeletons)
+        ├── features/
+        │   ├── admin/pages/     # Admin Triage, Operations Map, SLA, Users, Departments, Audit Logs
+        │   ├── citizen/pages/   # Citizen Dashboard, Report Issue, Track Status
+        │   ├── worker/pages/    # Worker Assignments, Route & Site Map, Task Detail, History
+        │   ├── public/          # Marketing pages, navbar, footer, public layout
+        │   ├── analytics/       # Role-scoped analytics (Worker & Admin)
+        │   ├── auth/            # Split-card Portal Login / Signup
+        │   ├── issues/          # Public Issue Explorer & Detail view
+        │   ├── notifications/   # Unified Notification Inbox
+        │   └── profile/         # Account, E.164 phone, Avatar & Password/OTP settings
+        ├── hooks/               # Realtime presence & issue subscription hooks
+        ├── lib/                 # Axios API client, Supabase cookie auth, Cloudinary helpers
+        ├── store/               # Zustand auth store
+        └── types/               # Shared TypeScript interfaces
+```

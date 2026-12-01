@@ -12,8 +12,10 @@ import {
   MapPin,
   Search,
   ShieldCheck,
+  Sparkles,
   Star,
   Wrench,
+  XCircle,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { AnalyticsSummary, AnalyticsTrends, Issue } from '@/types';
@@ -250,7 +252,10 @@ export function HomePage() {
       {/* 3. Problem & Solution (Before / After) */}
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
         <div className="max-w-2xl">
-          <h2 className="text-3xl font-bold tracking-tight text-[#17231E] sm:text-4xl">
+          <span className="inline-flex items-center rounded-full border border-[#176B4D]/20 bg-[#E8F1EC] px-3 py-1 text-xs font-semibold tracking-wide text-[#176B4D]">
+            Why CivicFix
+          </span>
+          <h2 className="mt-4 text-3xl font-bold tracking-tight text-[#17231E] sm:text-4xl">
             Small Problems Become Bigger When Nobody Reports Them.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-[#66736C]">
@@ -259,32 +264,48 @@ export function HomePage() {
         </div>
 
         <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
-          <div className="rounded-2xl border border-[#E4EAE5] bg-white p-8">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#66736C]">
+          <div className="rounded-2xl border border-[#E4EAE5] border-t-4 border-t-slate-300 bg-white p-8 shadow-2xs transition-shadow hover:shadow-sm">
+            <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#66736C]">
               Before CivicFix
             </span>
-            <h3 className="mt-2 text-lg font-semibold text-[#17231E]">
+            <h3 className="mt-3 text-xl font-semibold text-[#17231E]">
               Traditional Complaint Friction
             </h3>
-            <ul className="mt-4 space-y-3 text-sm text-[#66736C]">
-              <li>• Complaints are difficult to track after submission.</li>
-              <li>• Citizens lack clear progress updates.</li>
-              <li>• Reports often miss photographs or accurate coordinates.</li>
-              <li>• Assignment and resolution evidence may be fragmented.</li>
+            <ul className="mt-5 space-y-3.5 text-sm text-[#66736C]">
+              {[
+                'Complaints are difficult to track after submission.',
+                'Citizens lack clear progress updates.',
+                'Reports often miss photographs or accurate coordinates.',
+                'Assignment and resolution evidence may be fragmented.',
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-3">
+                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#D94B4B]/70" />
+                  <span>{item}</span>
+                </li>
+              ))}
             </ul>
           </div>
-          <div className="rounded-2xl border border-[#176B4D]/25 bg-[#EAF2ED]/45 p-8">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#176B4D]">
+
+          <div className="rounded-2xl border border-[#176B4D]/25 border-t-4 border-t-[#176B4D] bg-gradient-to-br from-[#EAF2ED]/75 via-white to-white p-8 shadow-sm transition-shadow hover:shadow-md">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#176B4D] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white">
+              <Sparkles className="h-3 w-3" />
               With CivicFix
             </span>
-            <h3 className="mt-2 text-lg font-semibold text-[#17231E]">
+            <h3 className="mt-3 text-xl font-semibold text-[#17231E]">
               Structured, Accountable Resolution
             </h3>
-            <ul className="mt-4 space-y-3 text-sm text-[#17231E]">
-              <li>• One guided reporting workflow with unique tracking codes.</li>
-              <li>• Location-pinned and photograph-supported submissions.</li>
-              <li>• Clear status history from Submitted to Closed.</li>
-              <li>• Visible department assignments and completion evidence.</li>
+            <ul className="mt-5 space-y-3.5 text-sm font-medium text-[#17231E]">
+              {[
+                'One guided reporting workflow with unique tracking codes.',
+                'Location-pinned and photograph-supported submissions.',
+                'Clear status history from Submitted to Closed.',
+                'Visible department assignments and completion evidence.',
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-3">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#176B4D]" />
+                  <span>{item}</span>
+                </li>
+              ))}
             </ul>
           </div>
         </div>

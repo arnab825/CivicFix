@@ -106,19 +106,6 @@ def get_authenticated_profile(
         db.add(profile)
         db.commit()
         db.refresh(profile)
-    else:
-        # Profile exists — upgrade citizen→field_worker if metadata says so.
-        # Never auto-downgrade an existing role (admin/field_worker→citizen).
-        user_meta = payload.get("user_metadata") or {}
-        requested_role = user_meta.get("requested_role")
-        if (
-            requested_role == UserRole.FIELD_WORKER.value
-            and profile.role == UserRole.CITIZEN.value
-        ):
-            profile.role = UserRole.FIELD_WORKER.value
-            profile.is_active = False  # Needs admin approval
-            db.commit()
-            db.refresh(profile)
 
     return profile
 

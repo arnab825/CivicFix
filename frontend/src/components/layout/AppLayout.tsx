@@ -15,6 +15,7 @@ import {
   MapPin,
   Menu,
   ScrollText,
+  SearchCheck,
   Shield,
   User,
   Users,
@@ -69,6 +70,7 @@ export function AppLayout() {
     // Citizen
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, show: isActive && profile?.role === 'citizen', badge: 0 },
     { to: '/report', label: 'Report Issue', icon: FilePlus2, show: isActive && profile?.role === 'citizen', badge: 0 },
+    { to: '/track', label: 'Track Status', icon: SearchCheck, show: isActive && profile?.role === 'citizen', badge: 0 },
     { to: '/explore', label: 'Public Map', icon: Compass, show: isActive && profile?.role === 'citizen', badge: 0 },
 
     // Field Worker
@@ -86,7 +88,7 @@ export function AppLayout() {
 
     // Shared Authenticated
     { to: '/notifications', label: 'Notifications', icon: Bell, show: isActive && Boolean(profile), badge: unreadCount },
-    { to: '/analytics', label: 'Analytics', icon: BarChart3, show: isActive && Boolean(profile), badge: 0 },
+    { to: '/analytics', label: 'Analytics', icon: BarChart3, show: isActive && profile?.role !== 'citizen', badge: 0 },
     { to: '/profile', label: 'Profile', icon: User, show: isActive && Boolean(profile), badge: 0 },
   ].filter((item) => item.show);
 

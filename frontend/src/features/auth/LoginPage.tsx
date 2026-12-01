@@ -1,13 +1,15 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff, Shield, User, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
+import { api } from '@/lib/api';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { deleteCookie, PENDING_ROLE_COOKIE, setCookie } from '@/lib/cookies';
+import { PENDING_ROLE_COOKIE, setCookie } from '@/lib/cookies';
 import { useAuthStore } from '@/store/authStore';
-import type { UserRole } from '@/types';
+import type { Profile, UserRole } from '@/types';
 
 export function LoginPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [portal, setPortal] = useState<UserRole>('citizen');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -16,8 +18,23 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const { setDemoRole, fetchProfile } = useAuthStore();
+  const { setDemoRole, setProfile, signOut } = useAuthStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const portalErr = searchParams.get('portal_error');
+    if (portalErr) {
+      setError(portalErr);
+      // Defer toast slightly so <Toaster /> is guaranteed mounted after OAuth redirect
+      const timer = window.setTimeout(() => {
+        toast.error(portalErr, { duration: 7000 });
+      }, 100);
+      const next = new URLSearchParams(searchParams);
+      next.delete('portal_error');
+      setSearchParams(next, { replace: true });
+      return () => window.clearTimeout(timer);
+    }
+  }, [searchParams, setSearchParams]);
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,17 +62,30 @@ export function LoginPage() {
       } else {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
-        await fetchProfile();
-        toast.success('Signed in successfully.');
-        const role = useAuthStore.getState().profile?.role;
-        if (role === 'administrator') navigate('/admin');
-        else if (role === 'field_worker') navigate('/worker');
-        else navigate('/dashboard');
+
+        // Enforce strict 1-account = 1-role lock on the backend
+        try {
+          const { data: verifiedProfile } = await api.post<Profile>('/auth/verify-portal', {
+            expected_role: portal,
+          });
+          setProfile(verifiedProfile);
+          toast.success('Signed in successfully.');
+          if (verifiedProfile.role === 'administrator') navigate('/admin');
+          else if (verifiedProfile.role === 'field_worker') navigate('/worker');
+          else navigate('/dashboard');
+        } catch (verifyErr: unknown) {
+          await signOut();
+          const detail = (verifyErr as { response?: { data?: { detail?: string } } })?.response?.data
+            ?.detail;
+          throw new Error(
+            detail || 'This account belongs to a different portal and cannot sign in here.',
+          );
+        }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Authentication failed';
       setError(msg);
-      toast.error(msg);
+      toast.error(msg, { duration: 7000 });
     } finally {
       setLoading(false);
     }
@@ -67,16 +97,12 @@ export function LoginPage() {
       setError('Supabase is not configured in .env. Use Demo Access below to explore.');
       return;
     }
-    // Persist portal choice in a short-lived cookie so we can upgrade the role after OAuth redirect
-    if (portal === 'field_worker') {
-      setCookie(PENDING_ROLE_COOKIE, 'field_worker', 600);
-    } else {
-      deleteCookie(PENDING_ROLE_COOKIE);
-    }
+    // Persist portal choice in a short-lived cookie so the backend can enforce role isolation after OAuth
+    setCookie(PENDING_ROLE_COOKIE, portal, 600);
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/dashboard`,
+        redirectTo: `${window.location.origin}/login`,
         queryParams:
           portal === 'field_worker'
             ? { requested_role: 'field_worker' }

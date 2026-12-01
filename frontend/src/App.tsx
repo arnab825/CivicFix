@@ -26,19 +26,26 @@ import { LegalPage } from '@/features/public/pages/LegalPage';
 import { PublicExplorePage } from '@/features/issues/PublicExplorePage';
 import { IssueDetailPage } from '@/features/issues/IssueDetailPage';
 import { LoginPage } from '@/features/auth/LoginPage';
-import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { ReportIssuePage } from '@/features/citizen/ReportIssuePage';
-import { ProfilePage } from '@/features/citizen/ProfilePage';
-import { AdminDashboardPage } from '@/features/admin/AdminDashboardPage';
-import { AdminUsersPage } from '@/features/admin/AdminUsersPage';
-import { AdminDepartmentsPage } from '@/features/admin/AdminDepartmentsPage';
-import { AdminAuditLogsPage } from '@/features/admin/AdminAuditLogsPage';
-import { AdminMapPage } from '@/features/admin/AdminMapPage';
-import { AdminSlaPage } from '@/features/admin/AdminSlaPage';
-import { WorkerDashboardPage } from '@/features/worker/WorkerDashboardPage';
-import { WorkerTaskDetailPage } from '@/features/worker/WorkerTaskDetailPage';
-import { WorkerMapPage } from '@/features/worker/WorkerMapPage';
-import { WorkerHistoryPage } from '@/features/worker/WorkerHistoryPage';
+import {
+  CitizenDashboardPage as DashboardPage,
+  ReportIssuePage,
+  TrackReportPage,
+} from '@/features/citizen';
+import {
+  WorkerDashboardPage,
+  WorkerHistoryPage,
+  WorkerMapPage,
+  WorkerTaskDetailPage,
+} from '@/features/worker';
+import {
+  AdminAuditLogsPage,
+  AdminDashboardPage,
+  AdminDepartmentsPage,
+  AdminMapPage,
+  AdminSlaPage,
+  AdminUsersPage,
+} from '@/features/admin';
+import { ProfilePage } from '@/features/profile/ProfilePage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { AnalyticsPage } from '@/features/analytics/AnalyticsPage';
 import type { UserRole } from '@/types';
@@ -99,7 +106,13 @@ function ProtectedRoute({
     );
   }
   if (allowedRoles && !allowedRoles.includes(profile.role)) {
-    return <Navigate to="/explore" replace />;
+    const fallback =
+      profile.role === 'administrator'
+        ? '/admin'
+        : profile.role === 'field_worker'
+          ? '/worker'
+          : '/dashboard';
+    return <Navigate to={fallback} replace />;
   }
   return <>{children}</>;
 }
@@ -146,15 +159,22 @@ export function App() {
             return;
           }
           if (event === 'SIGNED_IN') {
-            // If the user came from Google OAuth on the Worker portal,
-            // cf_pending_role cookie will be field_worker → upgrade backend profile
-            const pendingRole = getCookie(PENDING_ROLE_COOKIE);
-            if (pendingRole === 'field_worker') {
+            const pendingPortal = getCookie(PENDING_ROLE_COOKIE);
+            if (pendingPortal) {
               try {
-                await api.post('/auth/me/request-worker-role', {});
-                await fetchProfile(); // refresh with updated role
-              } catch {
-                // already field_worker or admin — safe to ignore
+                if (pendingPortal === 'field_worker') {
+                  await api.post('/auth/me/request-worker-role', {});
+                }
+                await api.post('/auth/verify-portal', { expected_role: pendingPortal });
+                await fetchProfile();
+              } catch (err: unknown) {
+                const detail =
+                  (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+                  'This account belongs to a different portal and cannot sign in here.';
+                deleteCookie(PENDING_ROLE_COOKIE);
+                await signOut();
+                window.location.replace(`/login?portal_error=${encodeURIComponent(detail)}`);
+                return;
               } finally {
                 deleteCookie(PENDING_ROLE_COOKIE);
               }
@@ -265,7 +285,7 @@ export function App() {
             <Route
               path="/citizen/dashboard"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['citizen']}>
                   <DashboardPage />
                 </ProtectedRoute>
               }
@@ -337,7 +357,7 @@ export function App() {
             <Route
               path="/dashboard"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['citizen']}>
                   <DashboardPage />
                 </ProtectedRoute>
               }
@@ -347,6 +367,14 @@ export function App() {
               element={
                 <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
                   <ReportIssuePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/track"
+              element={
+                <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
+                  <TrackReportPage />
                 </ProtectedRoute>
               }
             />
@@ -401,7 +429,7 @@ export function App() {
             <Route
               path="/analytics"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
                   <AnalyticsPage />
                 </ProtectedRoute>
               }
