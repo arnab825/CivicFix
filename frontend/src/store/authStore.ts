@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Profile, UserRole } from '@/types';
 import { supabase } from '@/lib/supabase';
 import { api } from '@/lib/api';
+import { clearAuthCookies, touchLastActive } from '@/lib/cookies';
 
 interface AuthState {
   profile: Profile | null;
@@ -56,6 +57,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   fetchProfile: async () => {
     try {
       const { data } = await api.get<Profile>('/auth/me');
+      touchLastActive();
       set({ profile: data, loading: false });
     } catch {
       set({ profile: null, loading: false });
@@ -63,6 +65,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
   signOut: async () => {
     await supabase.auth.signOut();
+    clearAuthCookies();
     set({ profile: null, demoRole: null });
   },
 }));

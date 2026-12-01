@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import {
+  CircleMarker,
+  MapContainer,
+  Marker,
+  Polyline,
+  Popup,
+  TileLayer,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet';
 import L from 'leaflet';
 import type { Issue } from '@/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -23,6 +32,8 @@ interface MapPanelProps {
   selectable?: boolean;
   selectedPosition?: [number, number] | null;
   onSelectPosition?: (lat: number, lng: number) => void;
+  userLocation?: [number, number] | null;
+  routePositions?: [number, number][];
 }
 
 function LocationPicker({
@@ -38,11 +49,21 @@ function LocationPicker({
   return null;
 }
 
-function RecenterMap({ center }: { center: [number, number] }) {
+function RecenterMap({
+  center,
+  fitPoints,
+}: {
+  center: [number, number];
+  fitPoints?: [number, number][];
+}) {
   const map = useMap();
   useEffect(() => {
-    map.setView(center);
-  }, [center, map]);
+    if (fitPoints && fitPoints.length >= 2) {
+      map.fitBounds(L.latLngBounds(fitPoints), { padding: [40, 40], maxZoom: 15 });
+    } else {
+      map.setView(center);
+    }
+  }, [center, fitPoints, map]);
   return null;
 }
 
@@ -54,6 +75,8 @@ export function MapPanel({
   selectable = false,
   selectedPosition = null,
   onSelectPosition,
+  userLocation = null,
+  routePositions,
 }: MapPanelProps) {
   const [userCenter, setUserCenter] = useState<[number, number]>(center ?? [20.5937, 78.9629]);
   const [detectedPos, setDetectedPos] = useState<[number, number] | null>(null);
@@ -109,11 +132,35 @@ export function MapPanel({
         </div>
       </div>
       <MapContainer center={userCenter} zoom={zoom} className="h-full w-full">
-          <RecenterMap center={userCenter} />
+          <RecenterMap
+            center={userCenter}
+            fitPoints={
+              userLocation && issues.length > 0
+                ? [userLocation, ...issues.map((i): [number, number] => [i.latitude, i.longitude])]
+                : undefined
+            }
+          />
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
+
+          {userLocation && (
+            <CircleMarker
+              center={userLocation}
+              radius={9}
+              pathOptions={{ color: '#ffffff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 }}
+            >
+              <Popup>Your Live GPS Location</Popup>
+            </CircleMarker>
+          )}
+
+          {routePositions && routePositions.length >= 2 && (
+            <Polyline
+              positions={routePositions}
+              pathOptions={{ color: '#176B4D', weight: 4, opacity: 0.85 }}
+            />
+          )}
 
           {selectable && onSelectPosition && <LocationPicker onSelect={onSelectPosition} />}
 

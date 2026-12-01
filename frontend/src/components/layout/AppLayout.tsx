@@ -1,79 +1,93 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   BarChart3,
   Bell,
+  Building2,
   ClipboardList,
   Compass,
   FilePlus2,
+  History,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Menu,
+  ScrollText,
   Shield,
   User,
   Users,
   Wrench,
   X,
 } from 'lucide-react';
+import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import { useOnlinePresence } from '@/hooks/useOnlinePresence';
+
+interface NotificationItem {
+  id: string;
+  issue_id?: string | null;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
 
 export function AppLayout() {
   useOnlinePresence();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const { profile, signOut } = useAuthStore();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const isActive = Boolean(profile?.is_active);
+
+  const { data: notifications = [] } = useQuery({
+    queryKey: ['notifications', profile?.id],
+    queryFn: async () => (await api.get<NotificationItem[]>('/notifications')).data,
+    enabled: Boolean(profile && isActive),
+    refetchInterval: 30_000,
+  });
+
+  const markReadMutation = useMutation({
+    mutationFn: async (id: string) => api.patch(`/notifications/${id}/read`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications', profile?.id] });
+    },
+  });
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   const handleSignOut = async () => {
     await signOut();
     navigate('/');
   };
 
-  const isActive = Boolean(profile?.is_active);
   const navItems = [
-    { to: '/explore', label: 'Public Map', icon: Compass, show: profile?.role !== 'administrator' },
-    {
-      to: '/dashboard',
-      label: 'Dashboard',
-      icon: LayoutDashboard,
-      show: isActive && profile?.role === 'citizen',
-    },
-    {
-      to: '/report',
-      label: 'Report Issue',
-      icon: FilePlus2,
-      show: isActive && profile?.role === 'citizen',
-    },
-    {
-      to: '/admin',
-      label: 'Admin Triage',
-      icon: Shield,
-      show: isActive && profile?.role === 'administrator',
-    },
-    {
-      to: '/admin/users',
-      label: 'Users & Approvals',
-      icon: Users,
-      show: isActive && profile?.role === 'administrator',
-    },
-    {
-      to: '/worker',
-      label: 'My Assignments',
-      icon: Wrench,
-      show: isActive && profile?.role === 'field_worker',
-    },
-    {
-      to: '/analytics',
-      label: 'Analytics',
-      icon: BarChart3,
-      show: isActive && Boolean(profile),
-    },
-    {
-      to: '/profile',
-      label: 'Profile',
-      icon: User,
-      show: isActive && Boolean(profile),
-    },
+    // Citizen
+    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, show: isActive && profile?.role === 'citizen', badge: 0 },
+    { to: '/report', label: 'Report Issue', icon: FilePlus2, show: isActive && profile?.role === 'citizen', badge: 0 },
+    { to: '/explore', label: 'Public Map', icon: Compass, show: isActive && profile?.role === 'citizen', badge: 0 },
+
+    // Field Worker
+    { to: '/worker', label: 'My Assignments', icon: Wrench, show: isActive && profile?.role === 'field_worker', badge: 0 },
+    { to: '/worker/map', label: 'Route & Site Map', icon: MapPin, show: isActive && profile?.role === 'field_worker', badge: 0 },
+    { to: '/worker/history', label: 'Completed History', icon: History, show: isActive && profile?.role === 'field_worker', badge: 0 },
+
+    // Administrator
+    { to: '/admin', label: 'Admin Triage', icon: Shield, show: isActive && profile?.role === 'administrator', badge: 0 },
+    { to: '/admin/map', label: 'Operations Map', icon: MapPin, show: isActive && profile?.role === 'administrator', badge: 0 },
+    { to: '/admin/sla', label: 'SLA & Escalations', icon: AlertTriangle, show: isActive && profile?.role === 'administrator', badge: 0 },
+    { to: '/admin/users', label: 'Users & Approvals', icon: Users, show: isActive && profile?.role === 'administrator', badge: 0 },
+    { to: '/admin/departments', label: 'Departments', icon: Building2, show: isActive && profile?.role === 'administrator', badge: 0 },
+    { to: '/admin/audit-logs', label: 'Audit Logs', icon: ScrollText, show: isActive && profile?.role === 'administrator', badge: 0 },
+
+    // Shared Authenticated
+    { to: '/notifications', label: 'Notifications', icon: Bell, show: isActive && Boolean(profile), badge: unreadCount },
+    { to: '/analytics', label: 'Analytics', icon: BarChart3, show: isActive && Boolean(profile), badge: 0 },
+    { to: '/profile', label: 'Profile', icon: User, show: isActive && Boolean(profile), badge: 0 },
   ].filter((item) => item.show);
 
   return (
@@ -96,16 +110,24 @@ export function AppLayout() {
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.to === '/admin' || item.to === '/worker'}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  `flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                     isActive
                       ? 'bg-[#E8F1EC] text-[#176B4D]'
                       : 'text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]'
                   }`
                 }
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span>{item.label}</span>
+                <span className="flex items-center gap-3">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </span>
+                {item.badge > 0 && (
+                  <span className="rounded-full bg-[#D94B4B] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    {item.badge > 9 ? '9+' : item.badge}
+                  </span>
+                )}
               </NavLink>
             );
           })}
@@ -210,19 +232,87 @@ export function AppLayout() {
               <Menu className="h-5 w-5" />
             </button>
             <span className="text-sm font-medium text-[#68766F]">
-              Smart Public Issue Reporting &amp; Resolution
+              {profile?.role === 'administrator'
+                ? 'Municipal Admin Console'
+                : profile?.role === 'field_worker'
+                  ? 'Field Operations Portal'
+                  : 'Citizen Reporting Portal'}
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            {profile && (
-              <button
-                type="button"
-                className="relative rounded-lg p-2 text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]"
-                aria-label="Notifications"
-              >
-                <Bell className="h-5 w-5" />
-              </button>
+            {profile && isActive && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  className="relative rounded-lg p-2 text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]"
+                  aria-label="Notifications"
+                >
+                  <Bell className="h-5 w-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D94B4B] px-1 text-[10px] font-bold text-white">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-lg">
+                    <div className="flex items-center justify-between border-b border-[#E5EBE7] px-4 py-2.5">
+                      <span className="text-xs font-semibold text-[#17231E]">
+                        Notifications ({unreadCount} unread)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setNotifOpen(false)}
+                        className="text-xs text-[#68766F] hover:text-[#17231E]"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div className="max-h-80 divide-y divide-[#E5EBE7] overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <p className="px-4 py-6 text-center text-xs text-[#68766F]">
+                          No notifications yet.
+                        </p>
+                      ) : (
+                        notifications.slice(0, 15).map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              if (!n.is_read) markReadMutation.mutate(n.id);
+                              setNotifOpen(false);
+                              if (n.issue_id) {
+                                navigate(
+                                  profile.role === 'field_worker'
+                                    ? `/worker/tasks/${n.issue_id}`
+                                    : `/issues/${n.issue_id}`,
+                                );
+                              }
+                            }}
+                            className={`block w-full px-4 py-3 text-left hover:bg-[#F8FAF9] ${
+                              n.is_read ? 'opacity-70' : 'bg-[#E8F1EC]/35'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-[#17231E]">{n.title}</span>
+                              {!n.is_read && (
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-[#176B4D]" />
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-xs text-[#68766F]">{n.message}</p>
+                            <p className="mt-1 text-[10px] text-[#68766F]">
+                              {new Date(n.created_at).toLocaleString()}
+                            </p>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
             {profile?.is_active && profile.role === 'citizen' && (
               <Link

@@ -88,6 +88,31 @@ export function IssueDetailPage() {
         </div>
 
         <p className="mt-5 text-sm leading-relaxed text-[#17231E]">{issue.description}</p>
+
+        {issue.images && issue.images.length > 0 && (
+          <div className="mt-6 border-t border-[#E5EBE7] pt-5">
+            <h2 className="text-sm font-semibold text-[#17231E]">
+              Uploaded Evidence ({issue.images.length})
+            </h2>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+              {issue.images.map((img) => (
+                <a
+                  key={img.id}
+                  href={img.public_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group overflow-hidden rounded-xl border border-[#E5EBE7] bg-[#F8FAF9]"
+                >
+                  <img
+                    src={img.public_url}
+                    alt={issue.title}
+                    className="h-36 w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                  />
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">

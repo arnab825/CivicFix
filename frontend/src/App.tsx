@@ -1,8 +1,15 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import {
+  deleteCookie,
+  getCookie,
+  isSessionInactiveExpired,
+  PENDING_ROLE_COOKIE,
+  touchLastActive,
+} from '@/lib/cookies';
 import { useAuthStore } from '@/store/authStore';
 import { api } from '@/lib/api';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -24,7 +31,15 @@ import { ReportIssuePage } from '@/features/citizen/ReportIssuePage';
 import { ProfilePage } from '@/features/citizen/ProfilePage';
 import { AdminDashboardPage } from '@/features/admin/AdminDashboardPage';
 import { AdminUsersPage } from '@/features/admin/AdminUsersPage';
+import { AdminDepartmentsPage } from '@/features/admin/AdminDepartmentsPage';
+import { AdminAuditLogsPage } from '@/features/admin/AdminAuditLogsPage';
+import { AdminMapPage } from '@/features/admin/AdminMapPage';
+import { AdminSlaPage } from '@/features/admin/AdminSlaPage';
 import { WorkerDashboardPage } from '@/features/worker/WorkerDashboardPage';
+import { WorkerTaskDetailPage } from '@/features/worker/WorkerTaskDetailPage';
+import { WorkerMapPage } from '@/features/worker/WorkerMapPage';
+import { WorkerHistoryPage } from '@/features/worker/WorkerHistoryPage';
+import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { AnalyticsPage } from '@/features/analytics/AnalyticsPage';
 import type { UserRole } from '@/types';
 
@@ -90,24 +105,50 @@ function ProtectedRoute({
 }
 
 export function App() {
-  const { fetchProfile, setLoading } = useAuthStore();
+  const { fetchProfile, setLoading, signOut } = useAuthStore();
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
       setLoading(false);
       return;
     }
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) fetchProfile();
-      else setLoading(false);
+
+    const expireIfInactive = async (): Promise<boolean> => {
+      if (isSessionInactiveExpired()) {
+        await signOut();
+        setLoading(false);
+        toast.info('Session expired after 7 days of inactivity. Please sign in again.');
+        return true;
+      }
+      return false;
+    };
+
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (data.session) {
+        if (await expireIfInactive()) return;
+        touchLastActive();
+        fetchProfile();
+      } else {
+        setLoading(false);
+      }
     });
+
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) {
+        if (event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY') {
+          touchLastActive();
+        }
         fetchProfile().then(async () => {
+          if (event === 'PASSWORD_RECOVERY') {
+            if (window.location.pathname !== '/profile') {
+              window.location.replace('/profile?recovery=1');
+            }
+            return;
+          }
           if (event === 'SIGNED_IN') {
             // If the user came from Google OAuth on the Worker portal,
-            // localStorage will have cf_pending_role=field_worker → upgrade backend profile
-            const pendingRole = localStorage.getItem('cf_pending_role');
+            // cf_pending_role cookie will be field_worker → upgrade backend profile
+            const pendingRole = getCookie(PENDING_ROLE_COOKIE);
             if (pendingRole === 'field_worker') {
               try {
                 await api.post('/auth/me/request-worker-role', {});
@@ -115,7 +156,7 @@ export function App() {
               } catch {
                 // already field_worker or admin — safe to ignore
               } finally {
-                localStorage.removeItem('cf_pending_role');
+                deleteCookie(PENDING_ROLE_COOKIE);
               }
             }
             // Route to the correct dashboard
@@ -130,8 +171,31 @@ export function App() {
         });
       }
     });
-    return () => listener.subscription.unsubscribe();
-  }, [fetchProfile, setLoading]);
+
+    // Slide the 7-day inactivity window forward on user activity (throttled to 60s)
+    let lastTouch = 0;
+    const handleActivity = () => {
+      const now = Date.now();
+      if (now - lastTouch < 60_000) return;
+      lastTouch = now;
+      if (useAuthStore.getState().profile) {
+        void expireIfInactive().then((expired) => {
+          if (!expired) touchLastActive();
+        });
+      }
+    };
+
+    window.addEventListener('pointerdown', handleActivity, { passive: true });
+    window.addEventListener('keydown', handleActivity, { passive: true });
+    document.addEventListener('visibilitychange', handleActivity);
+
+    return () => {
+      listener.subscription.unsubscribe();
+      window.removeEventListener('pointerdown', handleActivity);
+      window.removeEventListener('keydown', handleActivity);
+      document.removeEventListener('visibilitychange', handleActivity);
+    };
+  }, [fetchProfile, setLoading, signOut]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -231,6 +295,38 @@ export function App() {
               }
             />
             <Route
+              path="/admin/departments"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <AdminDepartmentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/audit-logs"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <AdminAuditLogsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/map"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <AdminMapPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/sla"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <AdminSlaPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/worker/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
@@ -267,6 +363,38 @@ export function App() {
               element={
                 <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
                   <WorkerDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/worker/tasks/:id"
+              element={
+                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
+                  <WorkerTaskDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/worker/map"
+              element={
+                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
+                  <WorkerMapPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/worker/history"
+              element={
+                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
+                  <WorkerHistoryPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/notifications"
+              element={
+                <ProtectedRoute>
+                  <NotificationsPage />
                 </ProtectedRoute>
               }
             />

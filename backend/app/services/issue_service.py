@@ -159,13 +159,16 @@ def transition_issue_status(
     target_status = payload.status.value
     current_status = issue.status
 
-    if target_status != current_status:
-        allowed = ALLOWED_TRANSITIONS.get(current_status, set())
-        if target_status not in allowed:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid status transition from '{current_status}' to '{target_status}'.",
-            )
+    if target_status == current_status:
+        # Idempotent: avoid inserting duplicate timeline entries on double-clicks
+        return issue
+
+    allowed = ALLOWED_TRANSITIONS.get(current_status, set())
+    if target_status not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid status transition from '{current_status}' to '{target_status}'.",
+        )
 
     # Role-specific transition guards
     if actor.role == UserRole.CITIZEN.value:

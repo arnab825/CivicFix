@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { FilePlus2, Inbox, Star, X } from 'lucide-react';
+import { CheckCircle2, Clock, FilePlus2, FileText, Inbox, Star, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import type { Issue } from '@/types';
+import { StatCard } from '@/components/ui/StatCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PriorityBadge } from '@/components/ui/PriorityBadge';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
@@ -21,7 +22,7 @@ export function DashboardPage() {
 
   const { data: issues = [], isLoading } = useQuery({
     queryKey: ['my-issues', profile?.id],
-    queryFn: async () => (await api.get<Issue[]>('/issues')).data,
+    queryFn: async () => (await api.get<Issue[]>('/issues', { params: { mine: true } })).data,
   });
 
   const feedbackMutation = useMutation({
@@ -39,6 +40,16 @@ export function DashboardPage() {
       toast.error('Unable to submit review. You may have already reviewed this issue.');
     },
   });
+
+  const pendingCount = issues.filter(
+    (i) => i.status === 'submitted' || i.status === 'under_review' || i.status === 'verified',
+  ).length;
+  const activeCount = issues.filter(
+    (i) => i.status === 'assigned' || i.status === 'in_progress',
+  ).length;
+  const resolvedCount = issues.filter(
+    (i) => i.status === 'resolved' || i.status === 'closed',
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -58,6 +69,13 @@ export function DashboardPage() {
           <FilePlus2 className="h-4 w-4" />
           New Issue Report
         </Link>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard title="My Reports" value={issues.length} icon={FileText} accent="blue" />
+        <StatCard title="Pending Review" value={pendingCount} icon={Clock} accent="amber" />
+        <StatCard title="Being Fixed" value={activeCount} icon={Wrench} accent="blue" />
+        <StatCard title="Resolved" value={resolvedCount} icon={CheckCircle2} accent="green" />
       </div>
 
       {isLoading ? (
@@ -92,10 +110,16 @@ export function DashboardPage() {
             <tbody className="divide-y divide-[#E5EBE7]">
               {issues.slice(0, 15).map((issue) => (
                 <tr key={issue.id} className="hover:bg-[#F8FAF9]">
-                  <td className="px-4 py-3 font-mono text-xs text-[#68766F]">
-                    {issue.report_code}
+                  <td className="px-4 py-3 font-mono text-xs text-[#176B4D]">
+                    <Link to={`/issues/${issue.id}`} className="hover:underline">
+                      {issue.report_code}
+                    </Link>
                   </td>
-                  <td className="px-4 py-3 font-medium text-[#17231E]">{issue.title}</td>
+                  <td className="px-4 py-3 font-medium text-[#17231E]">
+                    <Link to={`/issues/${issue.id}`} className="hover:text-[#176B4D] hover:underline">
+                      {issue.title}
+                    </Link>
+                  </td>
                   <td className="px-4 py-3">
                     <PriorityBadge severity={issue.severity} />
                   </td>

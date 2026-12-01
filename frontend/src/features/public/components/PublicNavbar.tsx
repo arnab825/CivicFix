@@ -133,12 +133,21 @@ export function PublicNavbar() {
               Sign In
             </Link>
           )}
-          <Link
-            to="/report"
-            className="rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2E8B68]"
-          >
-            Report an Issue
-          </Link>
+          {(!profile || profile.role === 'citizen') ? (
+            <Link
+              to="/report"
+              className="rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2E8B68]"
+            >
+              Report an Issue
+            </Link>
+          ) : (
+            <Link
+              to={dashboardPath}
+              className="rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2E8B68]"
+            >
+              {profile.role === 'administrator' ? 'Admin Console' : 'My Assignments'}
+            </Link>
+          )}
         </div>
 
         {/* Mobile menu button */}

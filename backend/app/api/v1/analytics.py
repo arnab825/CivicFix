@@ -73,9 +73,12 @@ def get_analytics_dashboard(
         joinedload(Issue.images),
     )
 
-    # Citizens only see their own reporting analytics
-    if current_user and current_user.role == UserRole.CITIZEN.value:
+    # Scope analytics by user role
+    role = current_user.role if current_user else None
+    if role == UserRole.CITIZEN.value and current_user:
         query = query.filter(Issue.reporter_id == current_user.id)
+    elif role == UserRole.FIELD_WORKER.value and current_user:
+        query = query.filter(Issue.assigned_worker_id == current_user.id)
 
     now = datetime.now(timezone.utc)
     days_map = {"7d": 7, "30d": 30, "90d": 90, "6m": 180, "12m": 365}
@@ -146,13 +149,30 @@ def get_analytics_dashboard(
     monthly_trends = [MonthlyTrendStat(month=m, count=c) for m, c in sorted(month_counts.items())]
 
     insights: list[str] = []
-    if by_category:
-        top_cat = by_category[0]
-        insights.append(f"{top_cat.category} is the most frequently reported category ({top_cat.count} report(s)).")
-    if overdue > 0:
-        insights.append(f"{overdue} issue(s) have passed their target resolution deadline.")
-    if total > 0:
-        insights.append(f"Overall resolution rate is {res_rate}% ({resolved} of {total} reports resolved).")
+    if role == UserRole.FIELD_WORKER.value:
+        if by_category:
+            top_cat = by_category[0]
+            insights.append(f"Your primary assigned category is {top_cat.category} ({top_cat.count} task(s)).")
+        insights.append(f"{assigned} task(s) awaiting acceptance and {in_progress} currently in progress.")
+        if total > 0:
+            insights.append(f"Your task completion rate is {res_rate}% ({resolved} of {total} assigned).")
+    elif role == UserRole.CITIZEN.value:
+        if by_category:
+            top_cat = by_category[0]
+            insights.append(f"Your most reported category is {top_cat.category} ({top_cat.count} report(s)).")
+        active_count = pending + verified + assigned + in_progress
+        if total > 0:
+            insights.append(f"You have {active_count} active report(s) and {resolved} resolved ({res_rate}%).")
+    else:
+        if by_category:
+            top_cat = by_category[0]
+            insights.append(f"{top_cat.category} is the highest-volume category ({top_cat.count} report(s)).")
+        if pending > 0:
+            insights.append(f"{pending} report(s) are awaiting administrator triage.")
+        if overdue > 0:
+            insights.append(f"{overdue} issue(s) have passed their target resolution deadline.")
+        if total > 0:
+            insights.append(f"Overall resolution rate is {res_rate}% ({resolved} of {total} reports resolved).")
 
     return AnalyticsDashboardOut(
         summary=AnalyticsSummaryOut(

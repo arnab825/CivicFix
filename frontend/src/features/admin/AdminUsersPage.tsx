@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { MessageCircle, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useOnlinePresence } from '@/hooks/useOnlinePresence';
@@ -45,6 +46,7 @@ export function AdminUsersPage() {
           <thead className="border-b border-[#E5EBE7] bg-[#F8FAF9] text-xs font-medium uppercase text-[#68766F]">
             <tr>
               <th className="px-4 py-3">User</th>
+              <th className="px-4 py-3">Phone Verify</th>
               <th className="px-4 py-3">Role</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3 text-right">Action</th>
@@ -82,6 +84,31 @@ export function AdminUsersPage() {
                         <div className="text-xs text-[#68766F]">{u.email}</div>
                       </div>
                     </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    {u.phone ? (
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs text-[#17231E]">{u.phone}</span>
+                        <a
+                          href={`tel:${u.phone}`}
+                          title="Call to verify"
+                          className="rounded bg-[#F8FAF9] p-1 text-[#176B4D] hover:bg-[#E8F1EC]"
+                        >
+                          <Phone className="h-3.5 w-3.5" />
+                        </a>
+                        <a
+                          href={`https://wa.me/${u.phone.replace(/\D/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Verify via WhatsApp"
+                          className="rounded bg-[#F8FAF9] p-1 text-[#176B4D] hover:bg-[#E8F1EC]"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-[#68766F]">Not provided</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-xs capitalize text-[#68766F]">
                     {u.role.replace('_', ' ')}

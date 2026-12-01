@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff, Shield, User, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { deleteCookie, PENDING_ROLE_COOKIE, setCookie } from '@/lib/cookies';
 import { useAuthStore } from '@/store/authStore';
 import type { UserRole } from '@/types';
 
@@ -66,11 +67,11 @@ export function LoginPage() {
       setError('Supabase is not configured in .env. Use Demo Access below to explore.');
       return;
     }
-    // Persist portal choice so we can upgrade the role after the OAuth redirect
+    // Persist portal choice in a short-lived cookie so we can upgrade the role after OAuth redirect
     if (portal === 'field_worker') {
-      localStorage.setItem('cf_pending_role', 'field_worker');
+      setCookie(PENDING_ROLE_COOKIE, 'field_worker', 600);
     } else {
-      localStorage.removeItem('cf_pending_role');
+      deleteCookie(PENDING_ROLE_COOKIE);
     }
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: 'google',

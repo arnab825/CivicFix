@@ -18,12 +18,15 @@ import {
 } from 'recharts';
 import {
   CheckCircle2,
+  ClipboardList,
   Clock,
   Download,
+  FilePlus2,
   FileText,
   Lightbulb,
   RotateCcw,
   ShieldAlert,
+  Wrench,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
@@ -67,7 +70,10 @@ const PIE_COLORS = ['#176B4D', '#2E8B68', '#3977C5', '#D99A27', '#D94B4B', '#687
 
 export function AnalyticsPage() {
   const { profile } = useAuthStore();
-  const isCitizen = profile?.role === 'citizen';
+  const role = profile?.role ?? 'citizen';
+  const isAdmin = role === 'administrator';
+  const isWorker = role === 'field_worker';
+  const isCitizen = role === 'citizen';
 
   const [dateRange, setDateRange] = useState('all');
   const [categoryId, setCategoryId] = useState('');
@@ -80,7 +86,7 @@ export function AnalyticsPage() {
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ['analytics-dashboard', dateRange, categoryId, statusFilter, severityFilter, profile?.id],
+    queryKey: ['analytics-dashboard', dateRange, categoryId, statusFilter, severityFilter, profile?.id, role],
     queryFn: async () => {
       const params: Record<string, string> = { date_range: dateRange };
       if (categoryId) params.category_id = categoryId;
@@ -125,29 +131,62 @@ export function AnalyticsPage() {
   const perf = data?.performance;
   const hasIssues = (summary?.total_issues ?? 0) > 0;
 
+  const headerMeta = isAdmin
+    ? {
+        title: 'Municipal Analytics & Governance',
+        subtitle:
+          'Monitor platform-wide reporting volume, department workload, SLA compliance, and resolution trends.',
+      }
+    : isWorker
+      ? {
+          title: 'Field Performance & Workload',
+          subtitle:
+            'Track your assigned field tasks, completion rate, priority mix, and resolution turnaround.',
+        }
+      : {
+          title: 'My Reporting Insights',
+          subtitle:
+            'Understand your personal reporting activity, track complaint progress, and see your civic impact.',
+        };
+
   return (
     <div className="space-y-6">
-      {/* 1. Heading */}
+      {/* 1. Role-specific Header & Primary Action */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#17231E]">
-            {isCitizen ? 'My Reporting Insights' : 'Civic Analytics & Performance'}
-          </h1>
-          <p className="mt-1 text-sm text-[#68766F]">
-            {isCitizen
-              ? 'Understand your reporting activity, track your complaints and see how your reported issues progress.'
-              : 'Monitor public issue reporting, resolution performance, department workload and community-level trends.'}
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#17231E]">{headerMeta.title}</h1>
+          <p className="mt-1 text-sm text-[#68766F]">{headerMeta.subtitle}</p>
         </div>
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          disabled={!hasIssues}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#E5EBE7] bg-white px-4 py-2 text-sm font-medium text-[#17231E] hover:bg-[#F8FAF9] disabled:opacity-50"
-        >
-          <Download className="h-4 w-4" />
-          Export CSV
-        </button>
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={!hasIssues}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E5EBE7] bg-white px-4 py-2 text-sm font-medium text-[#17231E] hover:bg-[#F8FAF9] disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </button>
+        )}
+        {isWorker && (
+          <Link
+            to="/worker"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white hover:bg-[#2E8B68]"
+          >
+            <Wrench className="h-4 w-4" />
+            Open My Assignments
+          </Link>
+        )}
+        {isCitizen && (
+          <Link
+            to="/report"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white hover:bg-[#2E8B68]"
+          >
+            <FilePlus2 className="h-4 w-4" />
+            Report New Issue
+          </Link>
+        )}
       </div>
 
       {/* 2. Filter Toolbar */}
@@ -190,9 +229,9 @@ export function AnalyticsPage() {
             className="mt-1 w-full rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-sm"
           >
             <option value="">All Statuses</option>
-            <option value="submitted">Submitted</option>
-            <option value="under_review">Under Review</option>
-            <option value="verified">Verified</option>
+            {!isWorker && <option value="submitted">Submitted</option>}
+            {!isWorker && <option value="under_review">Under Review</option>}
+            {!isWorker && <option value="verified">Verified</option>}
             <option value="assigned">Assigned</option>
             <option value="in_progress">In Progress</option>
             <option value="resolved">Resolved</option>
@@ -225,28 +264,82 @@ export function AnalyticsPage() {
         </div>
       </div>
 
-      {/* 3. Summary KPIs */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Total Reports" value={summary?.total_issues ?? 0} icon={FileText} accent="blue" />
-        <StatCard title="Pending Verification" value={summary?.pending_issues ?? 0} icon={Clock} accent="amber" />
-        <StatCard title="In Progress" value={summary?.in_progress_issues ?? 0} icon={ShieldAlert} accent="blue" />
-        <StatCard
-          title="Resolved"
-          value={summary?.resolved_issues ?? 0}
-          subtitle={`${perf?.resolution_rate ?? 0}% resolution rate`}
-          icon={CheckCircle2}
-          accent="green"
-        />
-      </div>
+      {/* 3. Role-specific KPI Summary Cards */}
+      {isAdmin && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard title="Total Platform Reports" value={summary?.total_issues ?? 0} icon={FileText} accent="blue" />
+          <StatCard title="Pending Triage" value={summary?.pending_issues ?? 0} icon={Clock} accent="amber" />
+          <StatCard
+            title="Active Operations"
+            value={
+              (summary?.verified_issues ?? 0) +
+              (summary?.assigned_issues ?? 0) +
+              (summary?.in_progress_issues ?? 0)
+            }
+            subtitle={`${summary?.overdue_issues ?? 0} overdue`}
+            icon={ShieldAlert}
+            accent="blue"
+          />
+          <StatCard
+            title="Platform Resolved"
+            value={summary?.resolved_issues ?? 0}
+            subtitle={`${perf?.resolution_rate ?? 0}% resolution rate`}
+            icon={CheckCircle2}
+            accent="green"
+          />
+        </div>
+      )}
+
+      {isWorker && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard title="Assigned to Me" value={summary?.total_issues ?? 0} icon={ClipboardList} accent="blue" />
+          <StatCard title="Pending Acceptance" value={summary?.assigned_issues ?? 0} icon={Clock} accent="amber" />
+          <StatCard title="Active In Progress" value={summary?.in_progress_issues ?? 0} icon={Wrench} accent="blue" />
+          <StatCard
+            title="Completed Tasks"
+            value={summary?.resolved_issues ?? 0}
+            subtitle={`${perf?.resolution_rate ?? 0}% completion rate`}
+            icon={CheckCircle2}
+            accent="green"
+          />
+        </div>
+      )}
+
+      {isCitizen && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard title="My Total Reports" value={summary?.total_issues ?? 0} icon={FileText} accent="blue" />
+          <StatCard
+            title="Awaiting Verification"
+            value={(summary?.pending_issues ?? 0) + (summary?.verified_issues ?? 0)}
+            icon={Clock}
+            accent="amber"
+          />
+          <StatCard
+            title="Being Fixed"
+            value={(summary?.assigned_issues ?? 0) + (summary?.in_progress_issues ?? 0)}
+            icon={Wrench}
+            accent="blue"
+          />
+          <StatCard
+            title="My Resolved Reports"
+            value={summary?.resolved_issues ?? 0}
+            subtitle={`${perf?.resolution_rate ?? 0}% resolved`}
+            icon={CheckCircle2}
+            accent="green"
+          />
+        </div>
+      )}
 
       {!hasIssues ? (
         <EmptyState
-          icon={FileText}
-          title="No matching reports"
+          icon={isWorker ? Wrench : FileText}
+          title={isWorker ? 'No assigned tasks yet' : 'No matching reports'}
           description={
-            isCitizen
-              ? 'You have not submitted any reports matching these filters yet.'
-              : 'No reports match the selected filters.'
+            isWorker
+              ? 'Tasks assigned to you by an administrator will appear in your workload analytics.'
+              : isCitizen
+                ? 'You have not submitted any reports matching these filters yet.'
+                : 'No reports match the selected filters.'
           }
           action={
             isCitizen ? (
@@ -256,87 +349,183 @@ export function AnalyticsPage() {
               >
                 Submit Your First Issue
               </Link>
+            ) : isWorker ? (
+              <Link
+                to="/worker"
+                className="rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white"
+              >
+                Go to My Assignments
+              </Link>
             ) : undefined
           }
         />
       ) : (
         <>
-          {/* 4. Charts */}
+          {/* 4. Role-specific Charts */}
+          {isAdmin && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+                <h2 className="mb-4 text-sm font-semibold text-[#17231E]">
+                  Department Workload (Total vs Resolved)
+                </h2>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data?.by_department ?? []}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
+                      <XAxis dataKey="department" tick={{ fontSize: 11, fill: '#68766F' }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#68766F' }} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="total" name="Total" fill="#3977C5" radius={[4, 4, 0, 0]} maxBarSize={32} />
+                      <Bar dataKey="resolved" name="Resolved" fill="#176B4D" radius={[4, 4, 0, 0]} maxBarSize={32} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+                <h2 className="mb-4 text-sm font-semibold text-[#17231E]">Monthly Report Trends</h2>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={data?.monthly_trends ?? []}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
+                      <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#68766F' }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#68766F' }} />
+                      <Tooltip />
+                      <Line type="monotone" dataKey="count" stroke="#176B4D" strokeWidth={2.5} dot={{ r: 4 }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+                <h2 className="mb-4 text-sm font-semibold text-[#17231E]">Issues by Category</h2>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data?.by_category ?? []} layout="vertical" margin={{ left: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
+                      <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#68766F' }} />
+                      <YAxis dataKey="category" type="category" width={120} tick={{ fontSize: 11, fill: '#17231E' }} />
+                      <Tooltip />
+                      <Bar dataKey="count" fill="#176B4D" radius={[0, 4, 4, 0]} maxBarSize={28} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+                <h2 className="mb-4 text-sm font-semibold text-[#17231E]">Status Distribution</h2>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={data?.by_status ?? []}
+                        dataKey="count"
+                        nameKey="status"
+                        innerRadius={50}
+                        outerRadius={85}
+                        paddingAngle={2}
+                      >
+                        {(data?.by_status ?? []).map((_, idx) => (
+                          <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {isWorker && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+                <h2 className="mb-4 text-sm font-semibold text-[#17231E]">Assigned Tasks by Priority</h2>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data?.by_priority ?? []}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
+                      <XAxis dataKey="priority" tick={{ fontSize: 11, fill: '#68766F' }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#68766F' }} />
+                      <Tooltip />
+                      <Bar dataKey="count" fill="#2E8B68" radius={[4, 4, 0, 0]} maxBarSize={44} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+                <h2 className="mb-4 text-sm font-semibold text-[#17231E]">Tasks by Category</h2>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data?.by_category ?? []} layout="vertical" margin={{ left: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
+                      <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#68766F' }} />
+                      <YAxis dataKey="category" type="category" width={120} tick={{ fontSize: 11, fill: '#17231E' }} />
+                      <Tooltip />
+                      <Bar dataKey="count" fill="#176B4D" radius={[0, 4, 4, 0]} maxBarSize={28} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {isCitizen && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+                <h2 className="mb-4 text-sm font-semibold text-[#17231E]">My Reports by Category</h2>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data?.by_category ?? []} layout="vertical" margin={{ left: 20 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
+                      <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#68766F' }} />
+                      <YAxis dataKey="category" type="category" width={120} tick={{ fontSize: 11, fill: '#17231E' }} />
+                      <Tooltip />
+                      <Bar dataKey="count" fill="#176B4D" radius={[0, 4, 4, 0]} maxBarSize={28} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+                <h2 className="mb-4 text-sm font-semibold text-[#17231E]">Status of My Reports</h2>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={data?.by_status ?? []}
+                        dataKey="count"
+                        nameKey="status"
+                        innerRadius={50}
+                        outerRadius={85}
+                        paddingAngle={2}
+                      >
+                        {(data?.by_status ?? []).map((_, idx) => (
+                          <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 5. Resolution Performance & Role-Specific Insights */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
-              <h2 className="mb-4 text-sm font-semibold text-[#17231E]">Issues by Category</h2>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data?.by_category ?? []} layout="vertical" margin={{ left: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
-                    <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#68766F' }} />
-                    <YAxis dataKey="category" type="category" width={120} tick={{ fontSize: 11, fill: '#17231E' }} />
-                    <Tooltip />
-                    <Bar dataKey="count" fill="#176B4D" radius={[0, 4, 4, 0]} maxBarSize={28} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
-              <h2 className="mb-4 text-sm font-semibold text-[#17231E]">Monthly Report Trends</h2>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={data?.monthly_trends ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
-                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#68766F' }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#68766F' }} />
-                    <Tooltip />
-                    <Line type="monotone" dataKey="count" stroke="#176B4D" strokeWidth={2.5} dot={{ r: 4 }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
-              <h2 className="mb-4 text-sm font-semibold text-[#17231E]">Status Distribution</h2>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={data?.by_status ?? []}
-                      dataKey="count"
-                      nameKey="status"
-                      innerRadius={50}
-                      outerRadius={85}
-                      paddingAngle={2}
-                    >
-                      {(data?.by_status ?? []).map((_, idx) => (
-                        <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
-              <h2 className="mb-4 text-sm font-semibold text-[#17231E]">Priority Distribution</h2>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data?.by_priority ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
-                    <XAxis dataKey="priority" tick={{ fontSize: 11, fill: '#68766F' }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#68766F' }} />
-                    <Tooltip />
-                    <Bar dataKey="count" fill="#2E8B68" radius={[4, 4, 0, 0]} maxBarSize={44} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
-
-          {/* 5. Resolution Performance & Key Insights */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
-              <h2 className="text-sm font-semibold text-[#17231E]">Resolution Performance</h2>
+              <h2 className="text-sm font-semibold text-[#17231E]">
+                {isWorker
+                  ? 'My Turnaround Speed'
+                  : isAdmin
+                    ? 'SLA & Resolution Performance'
+                    : 'Resolution Speed on My Reports'}
+              </h2>
               {perf && perf.resolved_count > 0 ? (
                 <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
                   <div className="rounded-lg bg-[#F8FAF9] p-3">
@@ -358,7 +547,7 @@ export function AnalyticsPage() {
                 </div>
               ) : (
                 <p className="mt-3 text-sm text-[#68766F]">
-                  Not enough resolved reports to calculate this metric yet.
+                  Not enough resolved {isWorker ? 'tasks' : 'reports'} to calculate this metric yet.
                 </p>
               )}
             </div>
@@ -366,7 +555,9 @@ export function AnalyticsPage() {
             <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
               <div className="flex items-center gap-2">
                 <Lightbulb className="h-4 w-4 text-[#176B4D]" />
-                <h2 className="text-sm font-semibold text-[#17231E]">Key Insights</h2>
+                <h2 className="text-sm font-semibold text-[#17231E]">
+                  {isWorker ? 'Workload Insights' : isAdmin ? 'Governance Insights' : 'Personal Insights'}
+                </h2>
               </div>
               <ul className="mt-3 space-y-2 text-sm text-[#68766F]">
                 {(data?.insights ?? []).map((ins, i) => (
@@ -378,20 +569,26 @@ export function AnalyticsPage() {
             </div>
           </div>
 
-          {/* 6. Recent Issue Activity */}
+          {/* 6. Role-specific Recent Activity Table */}
           <div className="overflow-x-auto rounded-xl border border-[#E5EBE7] bg-white shadow-2xs">
             <div className="border-b border-[#E5EBE7] px-5 py-4">
-              <h2 className="text-sm font-semibold text-[#17231E]">Recent Issue Activity</h2>
+              <h2 className="text-sm font-semibold text-[#17231E]">
+                {isWorker
+                  ? 'My Assigned Work Log'
+                  : isAdmin
+                    ? 'Recent Platform Activity'
+                    : 'My Recent Reports'}
+              </h2>
             </div>
             <table className="w-full text-left text-sm">
               <thead className="border-b border-[#E5EBE7] bg-[#F8FAF9] text-xs font-medium uppercase text-[#68766F]">
                 <tr>
                   <th className="px-4 py-3">Code</th>
                   <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3">{isWorker ? 'Location' : 'Category'}</th>
                   <th className="px-4 py-3">Priority</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Reported</th>
+                  <th className="px-4 py-3">{isWorker ? 'Assigned' : 'Reported'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5EBE7]">
@@ -403,7 +600,9 @@ export function AnalyticsPage() {
                       </Link>
                     </td>
                     <td className="px-4 py-3 font-medium text-[#17231E]">{issue.title}</td>
-                    <td className="px-4 py-3 text-xs text-[#68766F]">{issue.category?.name ?? '—'}</td>
+                    <td className="px-4 py-3 text-xs text-[#68766F]">
+                      {isWorker ? (issue.address ?? 'No address') : (issue.category?.name ?? '—')}
+                    </td>
                     <td className="px-4 py-3">
                       <PriorityBadge severity={issue.severity} />
                     </td>

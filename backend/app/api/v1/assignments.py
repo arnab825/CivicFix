@@ -110,6 +110,9 @@ def update_assignment(
     if current_user.role == UserRole.FIELD_WORKER.value and assignment.worker_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your assignment.")
 
+    if assignment.status == payload.status.value:
+        return assignment
+
     assignment.status = payload.status.value
     if payload.notes:
         assignment.notes = payload.notes
