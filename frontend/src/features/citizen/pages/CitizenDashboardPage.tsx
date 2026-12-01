@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Clock, FilePlus2, FileText, Inbox, Star, Wrench, X } from 'lucide-react';
+import { CheckCircle2, Clock, FileText, Inbox, Star, Wrench, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
@@ -16,6 +16,7 @@ import { useRealtimeIssues } from '@/hooks/useRealtimeIssues';
 export function DashboardPage() {
   useRealtimeIssues();
   const { profile } = useAuthStore();
+  const [tab, setTab] = useState<'all' | 'active' | 'resolved'>('all');
   const [reviewIssue, setReviewIssue] = useState<Issue | null>(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
@@ -51,24 +52,21 @@ export function DashboardPage() {
     (i) => i.status === 'resolved' || i.status === 'closed',
   ).length;
 
+  const filteredIssues = issues.filter((i) => {
+    if (tab === 'active') return i.status !== 'resolved' && i.status !== 'closed' && i.status !== 'rejected';
+    if (tab === 'resolved') return i.status === 'resolved' || i.status === 'closed';
+    return true;
+  });
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#17231E]">
-            Welcome back, {profile?.full_name ?? 'Citizen'}
-          </h1>
-          <p className="mt-1 text-sm text-[#68766F]">
-            Track your submitted civic reports and stay updated on resolution progress.
-          </p>
-        </div>
-        <Link
-          to="/report"
-          className="inline-flex items-center gap-2 rounded-lg bg-[#176B4D] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#2E8B68]"
-        >
-          <FilePlus2 className="h-4 w-4" />
-          New Issue Report
-        </Link>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-[#17231E]">
+          Welcome back, {profile?.full_name ?? 'Citizen'}
+        </h1>
+        <p className="mt-1 text-sm text-[#68766F]">
+          Track your submitted civic reports and stay updated on resolution progress.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -96,55 +94,116 @@ export function DashboardPage() {
         />
       ) : (
         <div className="overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-2xs">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-[#E5EBE7] bg-[#F8FAF9] text-xs font-medium uppercase text-[#68766F]">
-              <tr>
-                <th className="px-4 py-3">Code</th>
-                <th className="px-4 py-3">Title</th>
-                <th className="px-4 py-3">Severity</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Created</th>
-                <th className="px-4 py-3 text-right">Review</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E5EBE7]">
-              {issues.slice(0, 15).map((issue) => (
-                <tr key={issue.id} className="hover:bg-[#F8FAF9]">
-                  <td className="px-4 py-3 font-mono text-xs text-[#176B4D]">
-                    <Link to={`/issues/${issue.id}`} className="hover:underline">
-                      {issue.report_code}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 font-medium text-[#17231E]">
-                    <Link to={`/issues/${issue.id}`} className="hover:text-[#176B4D] hover:underline">
-                      {issue.title}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <PriorityBadge severity={issue.severity} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={issue.status} />
-                  </td>
-                  <td className="px-4 py-3 text-xs text-[#68766F]">
-                    {new Date(issue.created_at).toLocaleDateString()}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {(issue.status === 'resolved' || issue.status === 'closed') && (
-                      <button
-                        type="button"
-                        onClick={() => setReviewIssue(issue)}
-                        className="inline-flex items-center gap-1 rounded-md bg-[#E8F1EC] px-2.5 py-1 text-xs font-medium text-[#176B4D] hover:bg-[#176B4D] hover:text-white"
-                      >
-                        <Star className="h-3 w-3" />
-                        Rate
-                      </button>
-                    )}
-                  </td>
-                </tr>
+          <div className="flex flex-col justify-between gap-3 border-b border-[#E5EBE7] px-5 py-4 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-sm font-semibold text-[#17231E]">
+                My Submitted Reports ({filteredIssues.length})
+              </h2>
+              <p className="text-xs text-[#68766F]">Click any report to inspect its timeline and photos.</p>
+            </div>
+            <div className="inline-flex rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] p-1">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'active', label: 'Active' },
+                  { id: 'resolved', label: 'Resolved' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                    tab === t.id ? 'bg-[#176B4D] text-white' : 'text-[#68766F] hover:text-[#17231E]'
+                  }`}
+                >
+                  {t.label}
+                </button>
               ))}
-            </tbody>
-          </table>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#E5EBE7] bg-[#F8FAF9] text-xs font-medium uppercase text-[#68766F]">
+                <tr>
+                  <th className="px-4 py-3">Code</th>
+                  <th className="px-4 py-3">Report</th>
+                  <th className="px-4 py-3">Severity</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Reported</th>
+                  <th className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5EBE7]">
+                {filteredIssues.slice(0, 15).map((issue) => {
+                  const thumb = issue.images?.[0]?.public_url;
+                  const canRate = issue.status === 'resolved' || issue.status === 'closed';
+                  return (
+                    <tr key={issue.id} className="hover:bg-[#F8FAF9]">
+                      <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-[#176B4D]">
+                        <Link to={`/issues/${issue.id}`} className="hover:underline">
+                          {issue.report_code}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          {thumb && (
+                            <img
+                              src={thumb}
+                              alt={issue.title}
+                              className="h-10 w-10 shrink-0 rounded-lg border border-[#E5EBE7] object-cover"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <Link
+                              to={`/issues/${issue.id}`}
+                              className="line-clamp-1 font-medium text-[#17231E] hover:text-[#176B4D] hover:underline"
+                            >
+                              {issue.title}
+                            </Link>
+                            <div className="line-clamp-1 text-xs text-[#68766F]">
+                              {issue.category?.name ?? 'Civic Issue'}
+                              {issue.address ? ` · ${issue.address}` : ''}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <PriorityBadge severity={issue.severity} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <StatusBadge status={issue.status} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-[#68766F]">
+                        {new Date(issue.created_at).toLocaleDateString()}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <Link
+                            to="/track"
+                            className="rounded-md border border-[#E5EBE7] px-2.5 py-1 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+                          >
+                            Track
+                          </Link>
+                          {canRate && (
+                            <button
+                              type="button"
+                              onClick={() => setReviewIssue(issue)}
+                              className="inline-flex items-center gap-1 rounded-md bg-[#E8F1EC] px-2.5 py-1 text-xs font-medium text-[#176B4D] hover:bg-[#176B4D] hover:text-white"
+                            >
+                              <Star className="h-3 w-3" />
+                              Rate
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
