@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text, Uuid
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -170,3 +170,20 @@ class IssueComment(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     issue: Mapped["Issue"] = relationship("Issue", back_populates="comments")
     author: Mapped["Profile"] = relationship("Profile")
+
+
+class IssueReaction(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Community reactions / upvotes on public issues."""
+
+    __tablename__ = "issue_reactions"
+    __table_args__ = (
+        UniqueConstraint("issue_id", "user_id", "reaction_type", name="uq_issue_user_reaction"),
+    )
+
+    issue_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("issues.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    reaction_type: Mapped[str] = mapped_column(String(24), nullable=False)

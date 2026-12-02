@@ -17,20 +17,20 @@ export const CIVIC_IMAGES: Record<string, CivicImageAsset> = {
     alt: 'Municipal waste collection and recycling bins on a city street',
   },
   streetlight: {
-    url: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=900&q=80',
+    url: '/images/civic/streetlight.jpg',
     alt: 'Urban street lighting illuminating a city avenue at dusk',
   },
   waterLeakage: {
-    url: 'https://images.unsplash.com/photo-1584438784894-089d6a62b8fa?auto=format&fit=crop&w=900&q=80',
-    alt: 'Water pipe and municipal water infrastructure',
+    url: '/images/civic/water-leakage.jpg',
+    alt: 'Water pipe and municipal water infrastructure leak on street',
   },
   drainage: {
-    url: 'https://images.unsplash.com/photo-1518391846015-55a9cc003b25?auto=format&fit=crop&w=900&q=80',
-    alt: 'City street drainage and stormwater infrastructure after rain',
+    url: '/images/civic/drainage.jpg',
+    alt: 'City street drainage grate and stormwater runoff after rain',
   },
   publicInfrastructure: {
-    url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=900&q=80',
-    alt: 'Public civic buildings and shared urban facilities',
+    url: '/images/civic/public-infrastructure.jpg',
+    alt: 'Public park bench, pedestrian walkway, and municipal civic plaza',
   },
   communityCitizens: {
     url: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&q=80',

@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, Clock, FileText, MapPin, RotateCcw, Search } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, FileText, MapPin, RotateCcw, Search } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { AnalyticsSummary, Issue, IssueCategory } from '@/types';
 import { MapPanel } from '@/components/map/MapPanel';
@@ -17,6 +18,7 @@ export function PublicExplorePage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [severityFilter, setSeverityFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(24);
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
@@ -29,9 +31,9 @@ export function PublicExplorePage() {
   });
 
   const { data: issues = [], isLoading } = useQuery({
-    queryKey: ['public-issues', search, statusFilter, severityFilter, categoryFilter],
+    queryKey: ['public-issues', search, statusFilter, severityFilter, categoryFilter, visibleLimit],
     queryFn: async () => {
-      const params: Record<string, string> = {};
+      const params: Record<string, string> = { limit: String(visibleLimit) };
       if (search) params.search = search;
       if (statusFilter) params.status = statusFilter;
       if (severityFilter) params.severity = severityFilter;
@@ -193,35 +195,106 @@ export function PublicExplorePage() {
           description="Try adjusting your search or filter criteria."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {issues.map((issue) => (
-            <div
-              key={issue.id}
-              className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs transition-colors hover:border-[#2E8B68]/40"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="font-mono text-xs text-[#68766F]">{issue.report_code}</span>
-                  <h3 className="mt-0.5 text-base font-semibold text-[#17231E]">{issue.title}</h3>
-                </div>
-                <StatusBadge status={issue.status} />
-              </div>
-              <p className="mt-2 line-clamp-2 text-sm text-[#68766F]">{issue.description}</p>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EBE7] pt-3">
-                <div className="flex items-center gap-2">
-                  <PriorityBadge severity={issue.severity} />
-                  {issue.category && (
-                    <span className="text-xs font-medium text-[#68766F]">
-                      {issue.category.name}
-                    </span>
-                  )}
-                </div>
-                {issue.address && (
-                  <span className="truncate text-xs text-[#68766F]">{issue.address}</span>
-                )}
-              </div>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs font-medium text-[#68766F]">
+            <span>Showing {issues.length} community report{issues.length === 1 ? '' : 's'}</span>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {issues.map((issue) => {
+              const thumb = issue.images?.[0]?.public_url;
+              return (
+                <Link
+                  key={issue.id}
+                  to={`/issues/${issue.id}`}
+                  className="group flex flex-col justify-between rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs transition-all hover:border-[#176B4D]/40 hover:shadow-md"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="font-mono text-xs text-[#176B4D]">{issue.report_code}</span>
+                        <h3 className="mt-0.5 line-clamp-2 text-base font-semibold text-[#17231E] group-hover:text-[#176B4D]">
+                          {issue.title}
+                        </h3>
+                      </div>
+                      <StatusBadge status={issue.status} />
+                    </div>
+
+                    <p className="mt-2 line-clamp-2 text-sm text-[#68766F]">{issue.description}</p>
+
+                    {thumb && (
+                      <div className="mt-3 overflow-hidden rounded-lg border border-[#E5EBE7]">
+                        <img
+                          src={thumb}
+                          alt={issue.title}
+                          className="h-36 w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-4 space-y-3 border-t border-[#E5EBE7] pt-3">
+                    {issue.reporter && (
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          {issue.reporter.avatar_url ? (
+                            <img
+                              src={issue.reporter.avatar_url}
+                              alt={issue.reporter.full_name}
+                              referrerPolicy="no-referrer"
+                              className="h-6 w-6 shrink-0 rounded-full object-cover border border-[#E5EBE7]"
+                            />
+                          ) : (
+                            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E8F1EC] text-[10px] font-semibold text-[#176B4D]">
+                              {issue.reporter.full_name.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <span className="truncate text-xs font-medium text-[#17231E]">
+                            {issue.reporter.full_name}
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-[11px] text-[#68766F]">
+                          {new Date(issue.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <PriorityBadge severity={issue.severity} />
+                        {issue.category && (
+                          <span className="text-xs font-medium text-[#68766F]">
+                            {issue.category.name}
+                          </span>
+                        )}
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#176B4D] group-hover:underline">
+                        View
+                        <ArrowRight className="h-3 w-3" />
+                      </span>
+                    </div>
+
+                    {issue.address && (
+                      <div className="flex items-center gap-1 text-xs text-[#68766F]">
+                        <MapPin className="h-3 w-3 shrink-0 text-[#176B4D]" />
+                        <span className="truncate">{issue.address}</span>
+                      </div>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+          {issues.length >= visibleLimit && visibleLimit < 200 && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((prev) => Math.min(200, prev + 24))}
+                className="rounded-lg border border-[#E5EBE7] bg-white px-5 py-2 text-xs font-semibold text-[#176B4D] shadow-2xs hover:bg-[#E8F1EC]"
+              >
+                Load More Reports
+              </button>
             </div>
-          ))}
+          )}
         </div>
       )}
     </div>

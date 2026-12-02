@@ -217,3 +217,17 @@ SELECT
 FROM profiles p
 WHERE p.role = 'administrator'
 ON CONFLICT (organization_id, user_id) DO NOTHING;
+
+-- Community reactions on public issues
+CREATE TABLE IF NOT EXISTS issue_reactions (
+    id UUID PRIMARY KEY,
+    issue_id UUID NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    reaction_type VARCHAR(24) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_issue_user_reaction UNIQUE (issue_id, user_id, reaction_type)
+);
+CREATE INDEX IF NOT EXISTS ix_issue_reactions_issue_id ON issue_reactions(issue_id);
+CREATE INDEX IF NOT EXISTS ix_issues_lat_lng ON issues(latitude, longitude);
+CREATE INDEX IF NOT EXISTS ix_issues_created_at_desc ON issues(created_at DESC);

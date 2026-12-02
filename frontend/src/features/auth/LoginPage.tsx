@@ -18,7 +18,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const { setDemoRole, setProfile, signOut } = useAuthStore();
+  const { setProfile, signOut } = useAuthStore();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export function LoginPage() {
     setError(null);
     setMessage(null);
     if (!isSupabaseConfigured) {
-      setError('Supabase is not configured in .env. Use Demo Access below to explore.');
+      setError('Authentication service is not configured. Check your .env settings.');
       return;
     }
     setLoading(true);
@@ -94,7 +94,7 @@ export function LoginPage() {
   const handleGoogleLogin = async () => {
     setError(null);
     if (!isSupabaseConfigured) {
-      setError('Supabase is not configured in .env. Use Demo Access below to explore.');
+      setError('Authentication service is not configured. Check your .env settings.');
       return;
     }
     // Persist portal choice in a short-lived cookie so the backend can enforce role isolation after OAuth
@@ -110,14 +110,6 @@ export function LoginPage() {
       },
     });
     if (err) setError(err.message);
-  };
-
-  const handleDemoLogin = (role: UserRole) => {
-    setDemoRole(role);
-    toast.success(`Switched to Demo ${role.replace('_', ' ')} mode`);
-    if (role === 'administrator') navigate('/admin');
-    else if (role === 'field_worker') navigate('/worker');
-    else navigate('/dashboard');
   };
 
   return (
@@ -338,40 +330,6 @@ export function LoginPage() {
             </button>
           </p>
         )}
-        </div>
-      </div>
-
-      {/* Demo Access */}
-      <div className="rounded-xl border border-[#E5EBE7] bg-white p-6 shadow-2xs">
-        <h2 className="text-sm font-semibold text-[#17231E]">Demo Mode Access</h2>
-        <p className="mt-1 text-xs text-[#68766F]">
-          Explore CivicFix immediately as any role without creating an account.
-        </p>
-        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <button
-            type="button"
-            onClick={() => handleDemoLogin('citizen')}
-            className="flex items-center justify-center gap-2 rounded-lg border border-[#E5EBE7] px-3 py-2 text-xs font-medium text-[#17231E] hover:bg-[#E8F1EC] hover:text-[#176B4D]"
-          >
-            <User className="h-3.5 w-3.5" />
-            Citizen
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDemoLogin('administrator')}
-            className="flex items-center justify-center gap-2 rounded-lg border border-[#E5EBE7] px-3 py-2 text-xs font-medium text-[#17231E] hover:bg-[#E8F1EC] hover:text-[#176B4D]"
-          >
-            <Shield className="h-3.5 w-3.5" />
-            Admin
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDemoLogin('field_worker')}
-            className="flex items-center justify-center gap-2 rounded-lg border border-[#E5EBE7] px-3 py-2 text-xs font-medium text-[#17231E] hover:bg-[#E8F1EC] hover:text-[#176B4D]"
-          >
-            <Wrench className="h-3.5 w-3.5" />
-            Worker
-          </button>
         </div>
       </div>
     </div>

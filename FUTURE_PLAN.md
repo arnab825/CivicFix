@@ -46,3 +46,19 @@ All mobile clients will connect to the existing **FastAPI (`/api/v1/*`)** backen
 - Move rate-limiting and caching to Redis.
 - Add end-to-end Playwright tests for Citizen, Worker, and Admin workflows.
 - Configure automated CI/CD (GitHub Actions → Vercel Frontend + Render/Cloud Run Backend).
+
+---
+
+## 5. Phone / Mobile Verification Options (Future Integration)
+
+Currently, CivicFix validates and normalizes phone numbers to **E.164** format using Python `phonenumbers` (`Valid Format`) without sending live SMS OTPs. When moving to real mobile-number ownership verification, choose one of the two planned options below:
+
+### Option A: Firebase Phone Auth (Real SMS OTP)
+- **How it works**: Integrates Firebase Phone Authentication (`signInWithPhoneNumber`) on the frontend and verifies the Firebase ID token in FastAPI before setting `phone_verified = TRUE` on `profiles`.
+- **Cost & Quota**: Includes **10 free live SMS/day** on the Blaze (pay-as-you-go) plan + unlimited free test phone numbers in development; no DLT setup needed for basic Firebase testing, though a billing card must be linked.
+- **Best for**: Sending standard 6-digit SMS OTPs to any mobile number without requiring users to install another app.
+
+### Option B: Telegram Bot Contact Verification (\$0 Forever)
+- **How it works**: Create a free bot via `@BotFather` (`TELEGRAM_BOT_TOKEN` + `TELEGRAM_BOT_USERNAME`) and use FastAPI's existing `httpx` client with Telegram's Bot API. Users click **Verify via Telegram** on their Profile and tap Telegram's native **Share My Phone Number** (`request_contact`) button, which returns their carrier-verified phone number to CivicFix.
+- **Cost & Quota**: **\$0 carrier fees forever**, no billing card required, and no TRAI/DLT registration required.
+- **Best for**: Zero-budget production verification when citizens/workers already have Telegram installed.

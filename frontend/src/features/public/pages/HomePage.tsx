@@ -9,11 +9,13 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  HeartHandshake,
   MapPin,
   Search,
   ShieldCheck,
   Sparkles,
   Star,
+  Users,
   Wrench,
   XCircle,
 } from 'lucide-react';
@@ -108,18 +110,22 @@ const COMMUNITY_ROLES = [
   {
     title: 'Citizens',
     desc: 'Residents reporting neighborhood problems with clear photos and locations.',
+    Icon: Users,
   },
   {
     title: 'Community Volunteers',
     desc: 'Local volunteers supporting awareness and neighborhood cleanups.',
+    Icon: HeartHandshake,
   },
   {
     title: 'Field Workers',
     desc: 'Municipal technicians resolving infrastructure issues on the ground.',
+    Icon: Wrench,
   },
   {
     title: 'Administrative Teams',
     desc: 'Operations coordinators routing reports to the right departments.',
+    Icon: ShieldCheck,
   },
 ];
 
@@ -173,67 +179,90 @@ export function HomePage() {
   return (
     <div className="bg-[#F7F8F5] text-[#17231E]">
       {/* 1. Editorial Hero Section */}
-      <section className="border-b border-[#E4EAE5] bg-white">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-24">
+      <section className="relative overflow-hidden border-b border-[#E4EAE5] bg-gradient-to-br from-[#F8FAF9] via-white to-[#E8F1EC]/60">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[#176B4D]/8 blur-3xl"
+        />
+        <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-20">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
             className="space-y-6 lg:col-span-6"
           >
-            <span className="inline-block text-xs font-semibold uppercase tracking-widest text-[#176B4D]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#176B4D]/20 bg-[#E8F1EC] px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-[#176B4D]">
+              <span className="h-2 w-2 rounded-full bg-[#176B4D]" />
               Citizen-Powered Civic Reporting
             </span>
-            <h1 className="text-4xl font-bold tracking-tight text-[#17231E] sm:text-5xl lg:text-[60px] lg:leading-[1.08]">
-              Better Streets Start With a Voice.
+            <h1 className="text-4xl font-bold tracking-tight text-[#17231E] sm:text-5xl lg:text-[58px] lg:leading-[1.06]">
+              Better Streets Start{' '}
+              <span className="text-[#176B4D]">With a Voice.</span>
             </h1>
             <p className="max-w-xl text-base leading-relaxed text-[#66736C] sm:text-lg">
-              Report local problems, follow their progress, and help build cleaner, safer, and
-              more connected communities.
+              Snap a photo, pin the exact location, and watch municipal teams verify, dispatch,
+              and resolve neighborhood infrastructure issues with full transparency.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 to="/report"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#176B4D] px-6 py-3.5 text-sm font-medium text-white transition-colors hover:bg-[#124C3A]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#176B4D] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#124C3A] hover:shadow-md"
               >
                 Report an Issue
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 to="/issues"
-                className="inline-flex items-center gap-2 rounded-lg border border-[#E4EAE5] bg-white px-6 py-3.5 text-sm font-medium text-[#17231E] transition-colors hover:bg-[#F7F8F5]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#D8E2DC] bg-white px-6 py-3.5 text-sm font-semibold text-[#17231E] transition-colors hover:border-[#176B4D]/40 hover:bg-[#F7F8F5]"
               >
+                <MapPin className="h-4 w-4 text-[#176B4D]" />
                 Explore the Map
               </Link>
             </div>
-            <p className="text-xs font-medium text-[#66736C]">
-              Every report matters. Every improvement counts.
-            </p>
+            <div className="flex flex-wrap items-center gap-4 pt-2 text-xs font-medium text-[#66736C]">
+              <span className="inline-flex items-center gap-1.5">
+                <Camera className="h-3.5 w-3.5 text-[#176B4D]" />
+                Photo &amp; GPS Evidence
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-[#176B4D]" />
+                AI-Assisted Triage
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#176B4D]" />
+                Verified Before &amp; After
+              </span>
+            </div>
           </motion.div>
 
-          <div className="relative lg:col-span-6">
-            <div className="overflow-hidden rounded-2xl border border-[#E4EAE5] bg-[#EFF3EF] shadow-sm">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.45 }}
+            className="relative lg:col-span-6"
+          >
+            <div className="relative overflow-hidden rounded-2xl border border-[#DCE5DF] bg-[#EFF3EF] shadow-xl">
               <img
                 src={CIVIC_IMAGES.heroCity.url}
                 alt={CIVIC_IMAGES.heroCity.alt}
                 className="aspect-[4/3] w-full object-cover"
               />
-            </div>
-            <div className="mt-4 rounded-xl border border-[#E4EAE5] bg-white p-4 shadow-sm sm:absolute sm:bottom-6 sm:left-6 sm:mt-0 sm:w-80">
-              <div className="flex items-center justify-between text-xs text-[#66736C]">
-                <span className="font-mono">Illustrative · CF-2026-0012</span>
-                <span className="rounded-full bg-[#EAF2ED] px-2.5 py-0.5 font-medium text-[#176B4D]">
-                  In Progress
-                </span>
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#17231E]/35 via-transparent to-transparent" />
+              <div className="absolute right-4 top-4 hidden items-center gap-1.5 rounded-full border border-white/40 bg-white/90 px-3 py-1.5 text-xs font-semibold text-[#17231E] shadow-sm backdrop-blur-xs sm:inline-flex">
+                <MapPin className="h-3.5 w-3.5 text-[#176B4D]" />
+                Live GPS &amp; Ward Routing
               </div>
-              <p className="mt-1.5 text-sm font-semibold text-[#17231E]">
-                Streetlight repair on Oak Avenue
-              </p>
-              <p className="mt-1 text-xs text-[#66736C]">
-                Assigned to Electrical &amp; Lighting · Photo evidence attached
-              </p>
+              <div className="absolute bottom-4 left-4 right-4 rounded-xl border border-white/30 bg-white/92 p-3.5 shadow-md backdrop-blur-xs sm:right-auto sm:w-80">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#176B4D]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>End-to-End Civic Accountability</span>
+                </div>
+                <p className="mt-1 text-xs text-[#66736C]">
+                  Citizen Report → Department Dispatch → Verified Field Completion
+                </p>
+              </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </section>
 
@@ -555,10 +584,15 @@ export function HomePage() {
               Better Communities Start With People Like You.
             </h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {COMMUNITY_ROLES.map((r) => (
-                <div key={r.title} className="rounded-xl bg-[#F7F8F5] p-4">
-                  <h3 className="text-sm font-semibold text-[#17231E]">{r.title}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[#66736C]">{r.desc}</p>
+              {COMMUNITY_ROLES.map(({ title, desc, Icon }) => (
+                <div key={title} className="rounded-xl border border-[#E4EAE5] bg-[#F7F8F5] p-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E8F1EC] text-[#176B4D]">
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <h3 className="text-sm font-semibold text-[#17231E]">{title}</h3>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-[#66736C]">{desc}</p>
                 </div>
               ))}
             </div>

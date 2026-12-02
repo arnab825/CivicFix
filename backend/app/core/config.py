@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     SUPABASE_JWT_SECRET: str = ""
     SUPABASE_STORAGE_BUCKET: str = "issue-images"
 
-    DEMO_MODE: bool = True
+    DEMO_MODE: bool = False
 
     # Optional SMTP Email Notifications
     SMTP_HOST: str = ""

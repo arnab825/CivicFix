@@ -5,7 +5,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
@@ -41,6 +41,10 @@ def list_issues(
     department_id: UUID | None = Query(default=None),
     mine: bool = Query(default=False),
     search: str | None = Query(default=None),
+    min_lat: float | None = Query(default=None),
+    max_lat: float | None = Query(default=None),
+    min_lng: float | None = Query(default=None),
+    max_lng: float | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     current_user: Profile | None = Depends(get_optional_user),
@@ -67,6 +71,16 @@ def list_issues(
         query = query.filter(Issue.category_id == category_id)
     if department_id:
         query = query.filter(Issue.department_id == department_id)
+    if (
+        min_lat is not None
+        and max_lat is not None
+        and min_lng is not None
+        and max_lng is not None
+    ):
+        query = query.filter(
+            Issue.latitude.between(min_lat, max_lat),
+            Issue.longitude.between(min_lng, max_lng),
+        )
     if search:
         pattern = f"%{search}%"
         query = query.filter(
@@ -79,6 +93,30 @@ def list_issues(
         )
 
     return query.order_by(Issue.created_at.desc()).offset(offset).limit(limit).all()
+
+
+@router.get("/map-clusters")
+def get_map_clusters(
+    zoom: int = Query(default=12, ge=1, le=18),
+    status_filter: str | None = Query(default=None, alias="status"),
+    db: Session = Depends(get_db),
+):
+    """Aggregate large issue volumes into geographic grid clusters for scalable map rendering."""
+    from sqlalchemy import Numeric, cast, func
+
+    precision = 0 if zoom <= 6 else 1 if zoom <= 10 else 2 if zoom <= 13 else 3
+    lat_bucket = func.round(cast(Issue.latitude, Numeric), precision).label("lat")
+    lng_bucket = func.round(cast(Issue.longitude, Numeric), precision).label("lng")
+
+    q = db.query(lat_bucket, lng_bucket, func.count(Issue.id).label("count"))
+    if status_filter:
+        q = q.filter(Issue.status == status_filter)
+    rows = q.group_by(lat_bucket, lng_bucket).limit(500).all()
+    return [
+        {"lat": float(r.lat), "lng": float(r.lng), "count": int(r.count)}
+        for r in rows
+        if r.lat is not None and r.lng is not None
+    ]
 
 
 @router.post("", response_model=IssueOut, status_code=status.HTTP_201_CREATED)
@@ -474,3 +512,78 @@ def get_issue_coordinations(
             for c in coords
         ],
     }
+
+
+_VALID_REACTIONS = ("support", "urgent", "affecting_me")
+
+
+class ReactionToggleRequest(BaseModel):
+    reaction_type: str = Field(..., pattern="^(support|urgent|affecting_me)$")
+
+
+def _reaction_summary(db: Session, issue_id: UUID, user_id: UUID | None) -> dict:
+    from app.models.issue import IssueReaction
+
+    rows = db.query(IssueReaction).filter(IssueReaction.issue_id == issue_id).all()
+    counts = {r: 0 for r in _VALID_REACTIONS}
+    my_reactions: list[str] = []
+    for row in rows:
+        if row.reaction_type in counts:
+            counts[row.reaction_type] += 1
+        if user_id and row.user_id == user_id:
+            my_reactions.append(row.reaction_type)
+    return {
+        "counts": counts,
+        "total": sum(counts.values()),
+        "my_reactions": my_reactions,
+    }
+
+
+@router.get("/{issue_id}/reactions")
+def get_issue_reactions(
+    issue_id: UUID,
+    current_user: Profile | None = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    """Get community reaction counts and the current user's active reactions."""
+    issue = db.query(Issue).filter(Issue.id == issue_id).first()
+    if issue is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found.")
+    return _reaction_summary(db, issue_id, current_user.id if current_user else None)
+
+
+@router.post("/{issue_id}/reactions")
+def toggle_issue_reaction(
+    issue_id: UUID,
+    payload: ReactionToggleRequest,
+    current_user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Toggle a community reaction (support, urgent, affecting_me) on an issue."""
+    from app.models.issue import IssueReaction
+
+    issue = db.query(Issue).filter(Issue.id == issue_id).first()
+    if issue is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found.")
+
+    existing = (
+        db.query(IssueReaction)
+        .filter(
+            IssueReaction.issue_id == issue_id,
+            IssueReaction.user_id == current_user.id,
+            IssueReaction.reaction_type == payload.reaction_type,
+        )
+        .first()
+    )
+    if existing:
+        db.delete(existing)
+    else:
+        db.add(
+            IssueReaction(
+                issue_id=issue_id,
+                user_id=current_user.id,
+                reaction_type=payload.reaction_type,
+            )
+        )
+    db.commit()
+    return _reaction_summary(db, issue_id, current_user.id)
