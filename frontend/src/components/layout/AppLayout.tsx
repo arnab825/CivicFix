@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
   Bell,
   Bot,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Compass,
   FileBarChart,
@@ -25,6 +27,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import { useOnlinePresence } from '@/hooks/useOnlinePresence';
@@ -38,15 +41,35 @@ interface NotificationItem {
   created_at: string;
 }
 
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  section: 'Operations' | 'Oversight' | 'Account';
+  badge?: number;
+}
+
 export function AppLayout() {
   useOnlinePresence();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
   const { profile, signOut } = useAuthStore();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const isActive = Boolean(profile?.is_active);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   const { data: notifications = [] } = useQuery({
     queryKey: ['notifications', profile?.id],
@@ -69,116 +92,205 @@ export function AppLayout() {
     navigate('/');
   };
 
-  const navItems = [
+  const navItems: NavItem[] = [
     // Citizen
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, show: isActive && profile?.role === 'citizen', badge: 0 },
-    { to: '/report', label: 'Report Issue', icon: FilePlus2, show: isActive && profile?.role === 'citizen', badge: 0 },
-    { to: '/track', label: 'Track Status', icon: SearchCheck, show: isActive && profile?.role === 'citizen', badge: 0 },
-    { to: '/explore', label: 'Public Map', icon: Compass, show: isActive && profile?.role === 'citizen', badge: 0 },
+    ...(isActive && profile?.role === 'citizen'
+      ? [
+          { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, section: 'Operations' as const },
+          { to: '/report', label: 'Report Issue', icon: FilePlus2, section: 'Operations' as const },
+          { to: '/track', label: 'Track Status', icon: SearchCheck, section: 'Operations' as const },
+          { to: '/explore', label: 'Public Map', icon: Compass, section: 'Operations' as const },
+        ]
+      : []),
 
     // Field Worker
-    { to: '/worker', label: 'My Assignments', icon: Wrench, show: isActive && profile?.role === 'field_worker', badge: 0 },
-    { to: '/worker/map', label: 'Route & Site Map', icon: MapPin, show: isActive && profile?.role === 'field_worker', badge: 0 },
-    { to: '/worker/history', label: 'Completed History', icon: History, show: isActive && profile?.role === 'field_worker', badge: 0 },
+    ...(isActive && profile?.role === 'field_worker'
+      ? [
+          { to: '/worker', label: 'My Assignments', icon: Wrench, section: 'Operations' as const },
+          { to: '/worker/map', label: 'Route & Site Map', icon: MapPin, section: 'Operations' as const },
+          { to: '/worker/history', label: 'Completed History', icon: History, section: 'Operations' as const },
+          { to: '/analytics', label: 'Analytics', icon: BarChart3, section: 'Oversight' as const },
+        ]
+      : []),
 
-    // Government Command Centre & Admin Operations (Compact)
-    { to: '/government/dashboard', label: 'Command Centre', icon: Landmark, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/admin', label: 'Admin Triage', icon: Shield, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/government/wards', label: 'Wards & Ops Map', icon: MapIcon, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/government/coordination', label: 'Dept Coordination', icon: GitMerge, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/government/workforce', label: 'Workforce & Users', icon: HardHat, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/government/accountability', label: 'Accountability & SLA', icon: Scale, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/government/ai-governance', label: 'AI Governance', icon: Bot, show: isActive && profile?.role === 'administrator', badge: 0 },
-    { to: '/government/reports', label: 'Reports & Analytics', icon: FileBarChart, show: isActive && profile?.role === 'administrator', badge: 0 },
+    // Administrator / Government
+    ...(isActive && profile?.role === 'administrator'
+      ? [
+          { to: '/admin', label: 'Triage Queue', icon: Shield, section: 'Operations' as const },
+          { to: '/government/dashboard', label: 'Command Centre', icon: Landmark, section: 'Operations' as const },
+          { to: '/government/wards', label: 'Wards & Ops Map', icon: MapIcon, section: 'Operations' as const },
+          { to: '/government/coordination', label: 'Dept Coordination', icon: GitMerge, section: 'Operations' as const },
+          { to: '/government/workforce', label: 'Workforce & Users', icon: HardHat, section: 'Oversight' as const },
+          { to: '/government/accountability', label: 'SLA & Escalations', icon: Scale, section: 'Oversight' as const },
+          { to: '/government/ai-governance', label: 'AI Governance', icon: Bot, section: 'Oversight' as const },
+          { to: '/government/reports', label: 'Reports & Export', icon: FileBarChart, section: 'Oversight' as const },
+        ]
+      : []),
 
-    // Shared Authenticated
-    { to: '/notifications', label: 'Notifications', icon: Bell, show: isActive && Boolean(profile), badge: unreadCount },
-    { to: '/analytics', label: 'Analytics', icon: BarChart3, show: isActive && profile?.role === 'field_worker', badge: 0 },
-    { to: '/profile', label: 'Profile', icon: User, show: isActive && Boolean(profile), badge: 0 },
-  ].filter((item) => item.show);
+    // Shared Account
+    ...(isActive && profile
+      ? [
+          { to: '/notifications', label: 'Notifications', icon: Bell, section: 'Account' as const, badge: unreadCount },
+          { to: '/profile', label: 'Profile', icon: User, section: 'Account' as const },
+        ]
+      : []),
+  ];
+
+  const sections = (['Operations', 'Oversight', 'Account'] as const)
+    .map((sec) => ({
+      title: sec,
+      items: navItems.filter((item) => item.section === sec),
+    }))
+    .filter((sec) => sec.items.length > 0);
+
+  const portalLabel =
+    profile?.role === 'administrator'
+      ? 'Municipal Admin Console'
+      : profile?.role === 'field_worker'
+        ? 'Field Operations Portal'
+        : 'Citizen Reporting Portal';
+
+  const renderNavLinks = (isMobile = false) =>
+    sections.map((section) => (
+      <div key={section.title} className="space-y-0.5">
+        {(!collapsed || isMobile) && (
+          <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-[#68766F]/80">
+            {section.title}
+          </div>
+        )}
+        {section.items.map((item) => {
+          const Icon = item.icon;
+          const badge = item.badge ?? 0;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/admin' || item.to === '/worker'}
+              onClick={isMobile ? () => setMobileOpen(false) : undefined}
+              title={collapsed && !isMobile ? item.label : undefined}
+              className={({ isActive: active }) =>
+                `flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
+                  active
+                    ? 'bg-[#E8F1EC] text-[#176B4D]'
+                    : 'text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]'
+                } ${collapsed && !isMobile ? 'justify-center px-2' : ''}`
+              }
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
+              </span>
+              {badge > 0 && (!collapsed || isMobile) && (
+                <span className="ml-2 shrink-0 rounded-full bg-[#D94B4B] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+                  {badge > 9 ? '9+' : badge}
+                </span>
+              )}
+            </NavLink>
+          );
+        })}
+      </div>
+    ));
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAF9] text-[#17231E]">
+    <div className="flex min-h-screen w-full overflow-x-hidden bg-[#F8FAF9] text-[#17231E]">
       {/* Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[#E5EBE7] bg-white lg:flex">
-        <div className="flex h-16 items-center gap-2.5 border-b border-[#E5EBE7] px-6">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#176B4D] text-white font-bold">
-            C
-          </div>
-          <Link to="/" className="text-lg font-semibold tracking-tight text-[#17231E]">
-            CivicFix
+      <aside
+        className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-[#E5EBE7] bg-white transition-all duration-150 lg:flex ${
+          collapsed ? 'w-16' : 'w-56'
+        }`}
+      >
+        <div
+          className={`flex h-12 shrink-0 items-center border-b border-[#E5EBE7] ${
+            collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+          }`}
+        >
+          <Link to="/" className="flex items-center gap-2 overflow-hidden">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#176B4D] text-xs font-bold text-white">
+              C
+            </div>
+            {!collapsed && (
+              <span className="truncate text-sm font-semibold tracking-tight text-[#17231E]">
+                CivicFix
+              </span>
+            )}
           </Link>
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => setCollapsed(true)}
+              aria-label="Collapse sidebar"
+              className="rounded-md p-1 text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label="Main navigation">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/admin' || item.to === '/worker'}
-                className={({ isActive }) =>
-                  `flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-[#E8F1EC] text-[#176B4D]'
-                      : 'text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]'
-                  }`
-                }
-              >
-                <span className="flex items-center gap-3">
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  <span>{item.label}</span>
-                </span>
-                {item.badge > 0 && (
-                  <span className="rounded-full bg-[#D94B4B] px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                    {item.badge > 9 ? '9+' : item.badge}
-                  </span>
-                )}
-              </NavLink>
-            );
-          })}
+        <nav className="flex-1 space-y-2 overflow-y-auto px-2.5 py-2" aria-label="Main navigation">
+          {renderNavLinks(false)}
         </nav>
 
-        <div className="border-t border-[#E5EBE7] p-4">
+        <div className="shrink-0 border-t border-[#E5EBE7] p-2.5">
+          {collapsed && (
+            <button
+              type="button"
+              onClick={() => setCollapsed(false)}
+              aria-label="Expand sidebar"
+              className="mb-2 flex w-full items-center justify-center rounded-lg p-1.5 text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          )}
           {profile ? (
-            <div className="flex items-center justify-between gap-2 px-1">
-              <Link to="/profile" className="flex min-w-0 items-center gap-2.5 hover:opacity-80">
+            <div
+              className={`flex items-center ${
+                collapsed ? 'flex-col gap-2' : 'justify-between gap-2 px-1'
+              }`}
+            >
+              <Link
+                to="/profile"
+                title={profile.full_name}
+                className="flex min-w-0 items-center gap-2 hover:opacity-80"
+              >
                 {profile.avatar_url ? (
                   <img
                     src={profile.avatar_url}
                     alt={profile.full_name}
                     referrerPolicy="no-referrer"
-                    className="h-8 w-8 shrink-0 rounded-full object-cover"
+                    className="h-7 w-7 shrink-0 rounded-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E8F1EC] text-xs font-semibold text-[#176B4D]">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E8F1EC] text-xs font-semibold text-[#176B4D]">
                     {profile.full_name.charAt(0).toUpperCase()}
                   </div>
                 )}
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-[#17231E]">{profile.full_name}</p>
-                  <p className="truncate text-xs capitalize text-[#68766F]">
-                    {profile.role.replace('_', ' ')}
-                  </p>
-                </div>
+                {!collapsed && (
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-[#17231E]">
+                      {profile.full_name}
+                    </p>
+                    <p className="truncate text-[10px] capitalize text-[#68766F]">
+                      {profile.role.replace('_', ' ')}
+                    </p>
+                  </div>
+                )}
               </Link>
               <button
                 type="button"
                 onClick={handleSignOut}
                 title="Sign out"
                 aria-label="Sign out"
-                className="shrink-0 rounded-lg p-2 text-[#68766F] hover:bg-red-50 hover:text-[#D94B4B]"
+                className="shrink-0 rounded-lg p-1.5 text-[#68766F] hover:bg-red-50 hover:text-[#D94B4B]"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-3.5 w-3.5" />
               </button>
             </div>
           ) : (
             <Link
               to="/login"
-              className="flex w-full items-center justify-center rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white hover:bg-[#2E8B68]"
+              className="flex w-full items-center justify-center rounded-lg bg-[#176B4D] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2E8B68]"
             >
-              Sign In
+              {collapsed ? 'In' : 'Sign In'}
             </Link>
           )}
         </div>
@@ -192,73 +304,70 @@ export function AppLayout() {
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 flex w-64 flex-col bg-white p-4 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#E5EBE7] pb-4">
-              <span className="text-lg font-semibold text-[#17231E]">CivicFix</span>
+          <aside className="relative z-10 flex h-full w-64 flex-col bg-white p-3.5 shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#E5EBE7] pb-3">
+              <div className="flex items-center gap-2">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#176B4D] text-xs font-bold text-white">
+                  C
+                </div>
+                <span className="text-sm font-semibold text-[#17231E]">CivicFix</span>
+              </div>
               <button
+                type="button"
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close navigation"
                 className="rounded-lg p-1 text-[#68766F] hover:bg-[#F8FAF9]"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <nav className="mt-4 flex-1 space-y-1">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium ${
-                        isActive ? 'bg-[#E8F1EC] text-[#176B4D]' : 'text-[#68766F]'
-                      }`
-                    }
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </nav>
+            <nav className="mt-2 flex-1 space-y-2 overflow-y-auto">{renderNavLinks(true)}</nav>
+            {profile && (
+              <div className="border-t border-[#E5EBE7] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    void handleSignOut();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#D94B4B] hover:bg-red-50"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign Out
+                </button>
+              </div>
+            )}
           </aside>
         </div>
       )}
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-[#E5EBE7] bg-white px-4 lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between border-b border-[#E5EBE7] bg-white/95 px-4 backdrop-blur-xs lg:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
+              type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
-              className="rounded-lg p-2 text-[#68766F] hover:bg-[#F8FAF9] lg:hidden"
+              className="rounded-lg p-1.5 text-[#68766F] hover:bg-[#F8FAF9] lg:hidden"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4" />
             </button>
-            <span className="text-sm font-medium text-[#68766F]">
-              {profile?.role === 'administrator'
-                ? 'Municipal Admin Console'
-                : profile?.role === 'field_worker'
-                  ? 'Field Operations Portal'
-                  : 'Citizen Reporting Portal'}
-            </span>
+            <span className="truncate text-xs font-semibold text-[#17231E]">{portalLabel}</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {profile && isActive && (
-              <div className="relative">
+              <div className="relative" ref={notifRef}>
                 <button
                   type="button"
                   onClick={() => setNotifOpen((prev) => !prev)}
-                  className="relative rounded-lg p-2 text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]"
+                  className="relative rounded-lg p-1.5 text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]"
                   aria-label="Notifications"
                 >
-                  <Bell className="h-5 w-5" />
+                  <Bell className="h-4 w-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D94B4B] px-1 text-[10px] font-bold text-white">
+                    <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#D94B4B] px-1 text-[9px] font-bold text-white">
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
@@ -266,25 +375,25 @@ export function AppLayout() {
 
                 {notifOpen && (
                   <div className="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-lg">
-                    <div className="flex items-center justify-between border-b border-[#E5EBE7] px-4 py-2.5">
+                    <div className="flex items-center justify-between border-b border-[#E5EBE7] px-3.5 py-2">
                       <span className="text-xs font-semibold text-[#17231E]">
                         Notifications ({unreadCount} unread)
                       </span>
-                      <button
-                        type="button"
+                      <Link
+                        to="/notifications"
                         onClick={() => setNotifOpen(false)}
-                        className="text-xs text-[#68766F] hover:text-[#17231E]"
+                        className="text-[11px] font-medium text-[#176B4D] hover:underline"
                       >
-                        Close
-                      </button>
+                        View all
+                      </Link>
                     </div>
-                    <div className="max-h-80 divide-y divide-[#E5EBE7] overflow-y-auto">
+                    <div className="max-h-72 divide-y divide-[#E5EBE7] overflow-y-auto">
                       {notifications.length === 0 ? (
-                        <p className="px-4 py-6 text-center text-xs text-[#68766F]">
+                        <p className="px-4 py-5 text-center text-xs text-[#68766F]">
                           No notifications yet.
                         </p>
                       ) : (
-                        notifications.slice(0, 15).map((n) => (
+                        notifications.slice(0, 12).map((n) => (
                           <button
                             key={n.id}
                             type="button"
@@ -301,17 +410,17 @@ export function AppLayout() {
                                 );
                               }
                             }}
-                            className={`block w-full px-4 py-3 text-left hover:bg-[#F8FAF9] ${
+                            className={`block w-full px-3.5 py-2.5 text-left hover:bg-[#F8FAF9] ${
                               n.is_read ? 'opacity-70' : 'bg-[#E8F1EC]/35'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-semibold text-[#17231E]">{n.title}</span>
                               {!n.is_read && (
-                                <span className="h-2 w-2 shrink-0 rounded-full bg-[#176B4D]" />
+                                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#176B4D]" />
                               )}
                             </div>
-                            <p className="mt-0.5 text-xs text-[#68766F]">{n.message}</p>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] text-[#68766F]">{n.message}</p>
                             <p className="mt-1 text-[10px] text-[#68766F]">
                               {new Date(n.created_at).toLocaleString()}
                             </p>
@@ -326,16 +435,25 @@ export function AppLayout() {
             {profile?.is_active && profile.role === 'citizen' && (
               <Link
                 to="/report"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#176B4D] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#2E8B68]"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B4D] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2E8B68]"
               >
-                <ClipboardList className="h-4 w-4" />
+                <ClipboardList className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Report Issue</span>
+              </Link>
+            )}
+            {profile?.is_active && profile.role === 'administrator' && (
+              <Link
+                to="/admin"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+              >
+                <Shield className="h-3.5 w-3.5 text-[#176B4D]" />
+                <span className="hidden sm:inline">Triage</span>
               </Link>
             )}
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 p-4 lg:p-8">
+        <main className="min-w-0 flex-1 p-4 lg:p-5">
           <Outlet />
         </main>
       </div>

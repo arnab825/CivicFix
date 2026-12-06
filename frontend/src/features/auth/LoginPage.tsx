@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff, Shield, User, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { PENDING_ROLE_COOKIE, setCookie } from '@/lib/cookies';
-import { useAuthStore } from '@/store/authStore';
+import { PENDING_ROLE_COOKIE, setCookie, touchLastActive } from '@/lib/cookies';
+import { getDashboardPath, useAuthStore } from '@/store/authStore';
 import type { Profile, UserRole } from '@/types';
 
 export function LoginPage() {
@@ -18,7 +18,14 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const { setProfile, signOut } = useAuthStore();
+  const {
+    profile,
+    loading: authLoading,
+    authInProgress,
+    setProfile,
+    setAuthInProgress,
+    signOut,
+  } = useAuthStore();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -60,6 +67,7 @@ export function LoginPage() {
         toast.success('Verification email sent. Please check your inbox.');
         setMessage('Check your email for the verification link.');
       } else {
+        setAuthInProgress(true);
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
 
@@ -68,11 +76,10 @@ export function LoginPage() {
           const { data: verifiedProfile } = await api.post<Profile>('/auth/verify-portal', {
             expected_role: portal,
           });
+          touchLastActive();
           setProfile(verifiedProfile);
           toast.success('Signed in successfully.');
-          if (verifiedProfile.role === 'administrator') navigate('/admin');
-          else if (verifiedProfile.role === 'field_worker') navigate('/worker');
-          else navigate('/dashboard');
+          navigate(getDashboardPath(verifiedProfile.role), { replace: true });
         } catch (verifyErr: unknown) {
           await signOut();
           const detail = (verifyErr as { response?: { data?: { detail?: string } } })?.response?.data
@@ -87,6 +94,7 @@ export function LoginPage() {
       setError(msg);
       toast.error(msg, { duration: 7000 });
     } finally {
+      setAuthInProgress(false);
       setLoading(false);
     }
   };
@@ -99,6 +107,7 @@ export function LoginPage() {
     }
     // Persist portal choice in a short-lived cookie so the backend can enforce role isolation after OAuth
     setCookie(PENDING_ROLE_COOKIE, portal, 600);
+    setAuthInProgress(true);
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -109,8 +118,28 @@ export function LoginPage() {
             : undefined,
       },
     });
-    if (err) setError(err.message);
+    if (err) {
+      setAuthInProgress(false);
+      setError(err.message);
+    }
   };
+
+  if (profile) {
+    return <Navigate to={getDashboardPath(profile.role)} replace />;
+  }
+
+  const isOAuthCallback =
+    searchParams.has('code') || window.location.hash.includes('access_token=');
+
+  if (authLoading || authInProgress || isOAuthCallback) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-4 py-24 text-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#176B4D] border-t-transparent" />
+        <p className="text-sm font-medium text-[#17231E]">Signing you in...</p>
+        <p className="text-xs text-[#68766F]">Verifying your portal session and loading your dashboard.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">

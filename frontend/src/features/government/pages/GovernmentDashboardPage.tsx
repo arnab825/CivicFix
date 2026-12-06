@@ -9,6 +9,7 @@ import {
   Clock,
   FileText,
   Landmark,
+  Shield,
   ShieldAlert,
 } from 'lucide-react';
 import {
@@ -52,41 +53,59 @@ interface GovDashboardData {
 }
 
 export function GovernmentDashboardPage() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['government-dashboard'],
     queryFn: async () => (await api.get<GovDashboardData>('/government/dashboard')).data,
   });
 
   if (isLoading) return <LoadingSkeleton rows={6} />;
 
+  if (isError) {
+    return (
+      <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-[#D94B4B]">
+        <span>Failed to load operations overview.</span>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="rounded-md border border-[#E5EBE7] bg-white px-3 py-1 font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
   const kpis = data?.kpis;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="space-y-4">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F1EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#176B4D]">
-            <Landmark className="h-3.5 w-3.5" />
-            Government Command Centre
-          </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#17231E]">
-            Municipal Operations Overview
+          <h1 className="text-lg font-semibold tracking-tight text-[#17231E]">
+            Municipal Command Centre
           </h1>
-          <p className="mt-1 text-sm text-[#68766F]">
-            Live cross-department oversight, ward distribution, SLA health, and critical infrastructure alerts.
+          <p className="text-xs text-[#68766F]">
+            Live cross-department oversight, ward distribution, SLA health, and critical alerts.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
+            to="/admin"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-3 py-1.5 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+          >
+            <Shield className="h-3.5 w-3.5 text-[#176B4D]" />
+            Triage Queue
+          </Link>
+          <Link
             to="/government/reports"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-3.5 py-2 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-3 py-1.5 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
           >
             <BarChart3 className="h-3.5 w-3.5 text-[#176B4D]" />
             Export Reports
           </Link>
           <Link
             to="/government/accountability"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B4D] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#2E8B68]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B4D] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2E8B68]"
           >
             <ShieldAlert className="h-3.5 w-3.5" />
             Escalations
@@ -94,7 +113,7 @@ export function GovernmentDashboardPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard title="Total Reported" value={kpis?.total_issues ?? 0} icon={FileText} accent="blue" />
         <StatCard
           title="Resolved"

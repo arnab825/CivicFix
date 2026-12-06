@@ -6,6 +6,8 @@ interface StatCardProps {
   subtitle?: string;
   icon: LucideIcon;
   accent?: 'green' | 'amber' | 'red' | 'blue';
+  active?: boolean;
+  onClick?: () => void;
 }
 
 const ACCENT_STYLES = {
@@ -21,19 +23,37 @@ export function StatCard({
   subtitle,
   icon: Icon,
   accent = 'green',
+  active = false,
+  onClick,
 }: StatCardProps) {
-  return (
-    <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-[#68766F]">{title}</span>
-        <div className={`rounded-lg p-2 ${ACCENT_STYLES[accent]}`}>
-          <Icon className="h-4 w-4" aria-hidden="true" />
+  const baseClass = `rounded-xl border bg-white px-3.5 py-3 text-left shadow-2xs transition-all ${
+    active
+      ? 'border-[#176B4D] ring-1 ring-[#176B4D]/25'
+      : 'border-[#E5EBE7] hover:border-[#C9D6CE]'
+  } ${onClick ? 'cursor-pointer' : ''}`;
+
+  const content = (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate text-xs font-medium text-[#68766F]">{title}</span>
+        <div className={`shrink-0 rounded-md p-1.5 ${ACCENT_STYLES[accent]}`}>
+          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
         </div>
       </div>
-      <div className="mt-3 text-2xl font-semibold tracking-tight text-[#17231E]">
-        {value}
+      <div className="mt-1.5 flex items-baseline justify-between gap-2">
+        <span className="text-xl font-semibold tracking-tight text-[#17231E]">{value}</span>
+        {subtitle && <span className="truncate text-[11px] text-[#68766F]">{subtitle}</span>}
       </div>
-      {subtitle && <p className="mt-1 text-xs text-[#68766F]">{subtitle}</p>}
-    </div>
+    </>
   );
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={`w-full ${baseClass}`}>
+        {content}
+      </button>
+    );
+  }
+
+  return <div className={baseClass}>{content}</div>;
 }

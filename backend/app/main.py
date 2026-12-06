@@ -52,3 +52,16 @@ app.include_router(notifications.router, prefix=prefix)
 app.include_router(analytics.router, prefix=prefix)
 app.include_router(ml.router, prefix=prefix)
 app.include_router(government.router, prefix=prefix)
+
+
+if __name__ == "__main__":
+    import os
+    import uvicorn
+
+    is_dev = settings.ENVIRONMENT == "development"
+    uvicorn.run(
+        "app.main:app",
+        host=os.getenv("HOST", "127.0.0.1" if is_dev else "0.0.0.0"),
+        port=int(os.getenv("PORT", "8000")),
+        reload=is_dev,
+    )

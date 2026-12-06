@@ -10,7 +10,7 @@ import {
   PENDING_ROLE_COOKIE,
   touchLastActive,
 } from '@/lib/cookies';
-import { useAuthStore } from '@/store/authStore';
+import { getDashboardPath, useAuthStore } from '@/store/authStore';
 import { api } from '@/lib/api';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PublicLayout } from '@/features/public/components/PublicLayout';
@@ -58,7 +58,7 @@ import {
 import { ProfilePage } from '@/features/profile/ProfilePage';
 import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { AnalyticsPage } from '@/features/analytics/AnalyticsPage';
-import type { UserRole } from '@/types';
+import type { Profile, UserRole } from '@/types';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -116,19 +116,13 @@ function ProtectedRoute({
     );
   }
   if (allowedRoles && !allowedRoles.includes(profile.role)) {
-    const fallback =
-      profile.role === 'administrator'
-        ? '/admin'
-        : profile.role === 'field_worker'
-          ? '/worker'
-          : '/dashboard';
-    return <Navigate to={fallback} replace />;
+    return <Navigate to={getDashboardPath(profile.role)} replace />;
   }
   return <>{children}</>;
 }
 
 export function App() {
-  const { fetchProfile, setLoading, signOut } = useAuthStore();
+  const { fetchProfile, setAuthInProgress, setLoading, setProfile, signOut } = useAuthStore();
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -146,59 +140,70 @@ export function App() {
       return false;
     };
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (data.session) {
+    let resolvingSession = false;
+    const syncSession = async (event?: string) => {
+      if (resolvingSession || useAuthStore.getState().authInProgress) return;
+      resolvingSession = true;
+      try {
         if (await expireIfInactive()) return;
         touchLastActive();
-        fetchProfile();
+
+        const pendingPortal = getCookie(PENDING_ROLE_COOKIE);
+        if (pendingPortal) {
+          setAuthInProgress(true);
+          try {
+            if (pendingPortal === 'field_worker') {
+              await api.post('/auth/me/request-worker-role', {});
+            }
+            const { data: verifiedProfile } = await api.post<Profile>('/auth/verify-portal', {
+              expected_role: pendingPortal,
+            });
+            deleteCookie(PENDING_ROLE_COOKIE);
+            setProfile(verifiedProfile);
+          } catch (err: unknown) {
+            const detail =
+              (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+              'This account belongs to a different portal and cannot sign in here.';
+            deleteCookie(PENDING_ROLE_COOKIE);
+            await signOut();
+            window.location.replace(`/login?portal_error=${encodeURIComponent(detail)}`);
+            return;
+          } finally {
+            setAuthInProgress(false);
+          }
+          return;
+        }
+
+        if (event === 'PASSWORD_RECOVERY') {
+          await fetchProfile();
+          if (window.location.pathname !== '/profile') {
+            window.location.replace('/profile?recovery=1');
+          }
+          return;
+        }
+
+        if (!useAuthStore.getState().profile || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          await fetchProfile();
+        }
+      } finally {
+        resolvingSession = false;
+      }
+    };
+
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (data.session) {
+        await syncSession('INITIAL_SESSION');
       } else {
         setLoading(false);
       }
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (useAuthStore.getState().authInProgress) return;
       if (session) {
-        if (event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY') {
-          touchLastActive();
-        }
-        fetchProfile().then(async () => {
-          if (event === 'PASSWORD_RECOVERY') {
-            if (window.location.pathname !== '/profile') {
-              window.location.replace('/profile?recovery=1');
-            }
-            return;
-          }
-          if (event === 'SIGNED_IN') {
-            const pendingPortal = getCookie(PENDING_ROLE_COOKIE);
-            if (pendingPortal) {
-              try {
-                if (pendingPortal === 'field_worker') {
-                  await api.post('/auth/me/request-worker-role', {});
-                }
-                await api.post('/auth/verify-portal', { expected_role: pendingPortal });
-                await fetchProfile();
-              } catch (err: unknown) {
-                const detail =
-                  (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-                  'This account belongs to a different portal and cannot sign in here.';
-                deleteCookie(PENDING_ROLE_COOKIE);
-                await signOut();
-                window.location.replace(`/login?portal_error=${encodeURIComponent(detail)}`);
-                return;
-              } finally {
-                deleteCookie(PENDING_ROLE_COOKIE);
-              }
-            }
-            // Route to the correct dashboard
-            const role = useAuthStore.getState().profile?.role;
-            const path = window.location.pathname;
-            if (path === '/login' || path === '/register' || path === '/') {
-              if (role === 'administrator') window.location.replace('/admin');
-              else if (role === 'field_worker') window.location.replace('/worker');
-              else window.location.replace('/dashboard');
-            }
-          }
-        });
+        void syncSession(event);
+      } else {
+        setProfile(null);
       }
     });
 
@@ -225,7 +230,7 @@ export function App() {
       window.removeEventListener('keydown', handleActivity);
       document.removeEventListener('visibilitychange', handleActivity);
     };
-  }, [fetchProfile, setLoading, signOut]);
+  }, [fetchProfile, setAuthInProgress, setLoading, setProfile, signOut]);
 
   return (
     <QueryClientProvider client={queryClient}>
