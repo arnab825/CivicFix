@@ -61,16 +61,11 @@ App URL: `http://localhost:5173`
 - **Backend**: `cd backend && python -m pytest app/tests/test_api.py -v`
 - **Frontend**: `cd frontend && npm run build`
 
-## Admin & Demo Accounts
+## Access & Security
 
-- **Admin Credentials**:
-  - **Email**: `admin@civicfix.demo`
-  - **Password**: `Admin@123456`
-- **Demo Mode**: Available on `/login` for **Citizen**, **Admin**, and **Worker** roles.
-- **Admin Login**: Use the administrator email and password above on the **Staff Sign In** portal (shield icon on `/login`). To promote another user to administrator in Supabase PostgreSQL:
-  ```sql
-  UPDATE profiles SET role = 'administrator' WHERE email = 'your-admin-email@example.com';
-  ```
+- **Role Isolation**: Citizen, Field Worker, and Administrator portals enforce strict 1-account = 1-role verification on the backend (`/auth/verify-portal`).
+- **Database Protection**: Run [002_profiles_rls_role_protection.sql](backend/migrations/002_profiles_rls_role_protection.sql) in Supabase PostgreSQL to enable Row Level Security on `profiles` and block client-side privilege escalation (`role`, `is_active`, `organization_id`).
+- **Staff Provisioning**: Administrator accounts are provisioned out-of-band by an authorized database owner; never commit staff credentials or SQL promotion commands to the repository.
 
 ## Project Structure
 

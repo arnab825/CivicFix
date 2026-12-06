@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, CheckCircle2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
@@ -31,6 +32,9 @@ export function NotificationsPage() {
     mutationFn: async (id: string) => api.patch(`/notifications/${id}/read`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications', profile?.id] });
+    },
+    onError: () => {
+      toast.error('Failed to mark notification as read.');
     },
   });
 

@@ -80,6 +80,9 @@ export function AdminUsersPage() {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
       queryClient.invalidateQueries({ queryKey: ['field-workers'] });
     },
+    onError: () => {
+      toast.error('Failed to update user status.');
+    },
   });
 
   const moderationMutation = useMutation({

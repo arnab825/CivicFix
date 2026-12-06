@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { ChevronDown, LayoutDashboard, LogOut, Menu, User, X } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
@@ -13,8 +13,19 @@ const NAV_LINKS = [
 export function PublicNavbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const { profile, signOut } = useAuthStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   const dashboardPath =
     profile?.role === 'administrator'
@@ -70,7 +81,7 @@ export function PublicNavbar() {
         {/* Right: Auth / CTA */}
         <div className="hidden items-center gap-3 lg:flex">
           {profile ? (
-            <div className="relative">
+            <div className="relative" ref={userMenuRef}>
               <button
                 type="button"
                 onClick={() => setUserMenuOpen((prev) => !prev)}

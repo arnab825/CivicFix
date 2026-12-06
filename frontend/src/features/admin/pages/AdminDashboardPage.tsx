@@ -95,6 +95,7 @@ export function AdminDashboardPage() {
     onSuccess: () => {
       toast.success('Issue status updated.');
       queryClient.invalidateQueries({ queryKey: ['admin-issues'] });
+      queryClient.invalidateQueries({ queryKey: ['government-dashboard'] });
     },
     onError: (err: unknown) => {
       const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
@@ -118,6 +119,7 @@ export function AdminDashboardPage() {
       setDeptId('');
       setWorkerId('');
       queryClient.invalidateQueries({ queryKey: ['admin-issues'] });
+      queryClient.invalidateQueries({ queryKey: ['government-dashboard'] });
     },
     onError: () => {
       toast.error('Failed to assign issue. Select both department and worker.');

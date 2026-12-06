@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, GitMerge, MapPin, Search, SearchCheck } from 'lucide-react';
@@ -37,6 +37,11 @@ export function TrackReportPage() {
   const queryClient = useQueryClient();
   const [codeQuery, setCodeQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string>(() => searchParams.get('id') ?? '');
+
+  useEffect(() => {
+    const paramId = searchParams.get('id');
+    if (paramId) setSelectedId(paramId);
+  }, [searchParams]);
   const [disputeReason, setDisputeReason] = useState('');
   const [showDispute, setShowDispute] = useState(false);
 

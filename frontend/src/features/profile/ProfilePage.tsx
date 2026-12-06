@@ -94,6 +94,14 @@ export function ProfilePage() {
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      setFullName(profile.full_name ?? '');
+      setPhone(profile.phone ?? '');
+      setAvatarError(false);
+    }
+  }, [profile]);
   const [saving, setSaving] = useState(false);
 
   const [passwordMode, setPasswordMode] = useState<'direct' | 'otp'>('direct');
