@@ -296,39 +296,53 @@ export function ProfilePage() {
         <div className="space-y-4 lg:col-span-6">
           <div className="rounded-xl border border-[#E5EBE7] bg-white p-4 shadow-2xs sm:p-5">
             <div className="flex items-center gap-3.5 border-b border-[#E5EBE7] pb-4">
-              {profile?.avatar_url && !avatarError ? (
-                <img
-                  src={profile.avatar_url}
-                  alt={profile.full_name}
-                  referrerPolicy="no-referrer"
-                  onError={() => setAvatarError(true)}
-                  className="h-12 w-12 shrink-0 rounded-full object-cover"
-                />
-              ) : (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E8F1EC] text-base font-semibold text-[#176B4D]">
-                  {profile?.full_name?.charAt(0).toUpperCase() ?? <User className="h-5 w-5" />}
+              <label
+                title={uploadingAvatar ? 'Uploading photo...' : 'Click to change profile photo'}
+                className={`group relative h-14 w-14 shrink-0 overflow-hidden rounded-full ${
+                  uploadingAvatar ? 'cursor-wait' : 'cursor-pointer'
+                }`}
+              >
+                {profile?.avatar_url && !avatarError ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt={profile.full_name}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarError(true)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-[#E8F1EC] text-base font-semibold text-[#176B4D]">
+                    {profile?.full_name?.charAt(0).toUpperCase() ?? <User className="h-5 w-5" />}
+                  </div>
+                )}
+                <div
+                  className={`absolute inset-0 flex items-center justify-center bg-black/50 text-white transition-opacity ${
+                    uploadingAvatar ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  }`}
+                >
+                  {uploadingAvatar ? (
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  ) : (
+                    <Camera className="h-4 w-4" />
+                  )}
                 </div>
-              )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingAvatar}
+                  onChange={handleAvatarUpload}
+                />
+              </label>
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold text-[#17231E]">
                   {profile?.full_name}
                 </div>
                 <div className="truncate text-xs text-[#68766F]">{profile?.email}</div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <div className="mt-1.5">
                   <span className="inline-block rounded-full bg-[#E8F1EC] px-2 py-0.5 text-[10px] font-medium capitalize text-[#176B4D]">
                     {profile?.role.replace('_', ' ')}
                   </span>
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#E5EBE7] bg-[#F8FAF9] px-2 py-0.5 text-[11px] font-medium text-[#17231E] hover:bg-[#E8F1EC]">
-                    <Camera className="h-3 w-3" />
-                    {uploadingAvatar ? 'Uploading...' : 'Change Photo'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      disabled={uploadingAvatar}
-                      onChange={handleAvatarUpload}
-                    />
-                  </label>
                 </div>
               </div>
             </div>
