@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api } from '@/lib/api';
-import { useAuthStore } from '@/store/authStore';
+import { getDashboardPath, useAuthStore } from '@/store/authStore';
 import { useOnlinePresence } from '@/hooks/useOnlinePresence';
 
 interface NotificationItem {
@@ -204,7 +204,10 @@ export function AppLayout() {
             collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
           }`}
         >
-          <Link to="/" className="flex items-center gap-2 overflow-hidden">
+          <Link
+            to={profile ? getDashboardPath(profile.role) : '/'}
+            className="flex items-center gap-2 overflow-hidden"
+          >
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#176B4D] text-xs font-bold text-white">
               C
             </div>

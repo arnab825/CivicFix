@@ -2,7 +2,7 @@
   "name": "civicfix",
   "private": true,
   "scripts": {
-    "dev": "concurrently --kill-others --names \"backend,frontend\" --prefix-colors \"green,cyan\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev": "concurrently --names \"backend,frontend\" --prefix-colors \"green,cyan\" \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:backend": "cd backend && .\\.venv\\Scripts\\python -u -m app.main",
     "dev:frontend": "npm --prefix frontend run dev"
   },

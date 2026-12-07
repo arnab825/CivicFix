@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
@@ -132,6 +132,9 @@ const COMMUNITY_ROLES = [
 
 export function HomePage() {
   const { profile } = useAuthStore();
+  const isStaff = Boolean(
+    profile && (profile.role === 'administrator' || profile.role === 'field_worker'),
+  );
   const [mapStatus, setMapStatus] = useState('');
   const [mapSearch, setMapSearch] = useState('');
   const [testimonialIdx, setTestimonialIdx] = useState(0);
@@ -139,11 +142,13 @@ export function HomePage() {
   const { data: summary } = useQuery({
     queryKey: ['public-home-summary'],
     queryFn: async () => (await api.get<AnalyticsSummary>('/analytics/summary')).data,
+    enabled: !isStaff,
   });
 
   const { data: trends } = useQuery({
     queryKey: ['public-home-trends'],
     queryFn: async () => (await api.get<AnalyticsTrends>('/analytics/trends')).data,
+    enabled: !isStaff,
   });
 
   const { data: issues = [] } = useQuery({
@@ -154,6 +159,7 @@ export function HomePage() {
       if (mapSearch) params.search = mapSearch;
       return (await api.get<Issue[]>('/issues', { params })).data;
     },
+    enabled: !isStaff,
   });
 
   const { data: reviews = [] } = useQuery({
@@ -171,7 +177,12 @@ export function HomePage() {
           }[]
         >('/issues/public/reviews')
       ).data,
+    enabled: !isStaff,
   });
+
+  if (isStaff && profile) {
+    return <Navigate to={getDashboardPath(profile.role)} replace />;
+  }
 
   const getCategoryCount = (matchName: string) => {
     const found = trends?.by_category.find((c) => c.category === matchName);
