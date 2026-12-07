@@ -208,7 +208,7 @@ export function WorkerDashboardPage() {
             Retry
           </button>
         </div>
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && coordinations.length === 0 ? (
         <EmptyState
           icon={Wrench}
           title={tab === 'completed' ? 'No completed tasks yet' : 'No matching assignments'}
@@ -220,8 +220,20 @@ export function WorkerDashboardPage() {
         />
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
-          <div className={`space-y-2.5 ${mappedIssues.length > 0 ? 'xl:col-span-7' : 'xl:col-span-12'}`}>
-            {filtered.map((a) => {
+          <div className={`space-y-4 ${mappedIssues.length > 0 ? 'xl:col-span-7' : 'xl:col-span-12'}`}>
+            {filtered.length === 0 ? (
+              <EmptyState
+                icon={Wrench}
+                title={tab === 'completed' ? 'No completed tasks yet' : 'No matching assignments'}
+                description={
+                  tab === 'completed'
+                    ? 'Tasks you mark as resolved will appear here.'
+                    : 'No active field work matches your current filter.'
+                }
+              />
+            ) : (
+              <div className="space-y-2.5">
+                {filtered.map((a) => {
               const isRowPending = pendingAssignmentId === a.id && updateMutation.isPending;
               return (
                 <div
@@ -284,6 +296,81 @@ export function WorkerDashboardPage() {
                 </div>
               );
             })}
+              </div>
+            )}
+
+            {coordinations.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#17231E]">
+                  <GitMerge className="h-3.5 w-3.5 text-[#176B4D]" />
+                  <span>Interdepartmental Coordination Tasks ({coordinations.length})</span>
+                </div>
+                <div className="space-y-2.5">
+                  {coordinations.map((c) => {
+                    const isCoordPending = pendingCoordId === c.id && coordMutation.isPending;
+                    return (
+                      <div
+                        key={c.id}
+                        className="flex flex-col justify-between gap-3 rounded-xl border border-[#E5EBE7] bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-[11px] font-semibold text-[#176B4D]">
+                              {c.report_code}
+                            </span>
+                            <span className="rounded-full bg-[#E8F1EC] px-2 py-0.5 text-[10px] font-medium capitalize text-[#176B4D]">
+                              {c.department_name} · {c.role_type}
+                            </span>
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium capitalize text-[#68766F]">
+                              {c.status.replace('_', ' ')}
+                            </span>
+                          </div>
+                          <div className="truncate text-xs font-semibold text-[#17231E]">
+                            {c.issue_title}
+                          </div>
+                          <p className="line-clamp-2 text-[11px] text-[#68766F]">{c.task_description}</p>
+                          {c.deadline && (
+                            <p className="text-[10px] text-[#D99A27]">
+                              Deadline: {new Date(c.deadline).toLocaleString()}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Link
+                            to={`/worker/tasks/${c.issue_id}`}
+                            className="rounded-lg border border-[#E5EBE7] px-2.5 py-1 text-[11px] font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+                          >
+                            View
+                          </Link>
+                          {c.status === 'pending' && (
+                            <button
+                              type="button"
+                              disabled={isCoordPending}
+                              onClick={() => coordMutation.mutate({ id: c.id, status: 'in_progress' })}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#176B4D] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
+                            >
+                              <Play className="h-3 w-3" />
+                              {isCoordPending ? 'Starting...' : 'Start'}
+                            </button>
+                          )}
+                          {c.status !== 'completed' && (
+                            <button
+                              type="button"
+                              disabled={isCoordPending}
+                              onClick={() => coordMutation.mutate({ id: c.id, status: 'completed' })}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              {isCoordPending ? 'Saving...' : 'Complete'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {mappedIssues.length > 0 && (
@@ -304,79 +391,6 @@ export function WorkerDashboardPage() {
               />
             </div>
           )}
-        </div>
-      )}
-
-      {coordinations.length > 0 && (
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#17231E]">
-            <GitMerge className="h-3.5 w-3.5 text-[#176B4D]" />
-            <span>Interdepartmental Coordination Tasks ({coordinations.length})</span>
-          </div>
-          <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-            {coordinations.map((c) => {
-              const isCoordPending = pendingCoordId === c.id && coordMutation.isPending;
-              return (
-                <div
-                  key={c.id}
-                  className="flex flex-col justify-between gap-3 rounded-xl border border-[#E5EBE7] bg-white p-3.5 shadow-2xs sm:flex-row sm:items-center"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[11px] font-semibold text-[#176B4D]">
-                        {c.report_code}
-                      </span>
-                      <span className="rounded-full bg-[#E8F1EC] px-2 py-0.5 text-[10px] font-medium capitalize text-[#176B4D]">
-                        {c.department_name} · {c.role_type}
-                      </span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium capitalize text-[#68766F]">
-                        {c.status.replace('_', ' ')}
-                      </span>
-                    </div>
-                    <div className="truncate text-xs font-semibold text-[#17231E]">
-                      {c.issue_title}
-                    </div>
-                    <p className="line-clamp-2 text-[11px] text-[#68766F]">{c.task_description}</p>
-                    {c.deadline && (
-                      <p className="text-[10px] text-[#D99A27]">
-                        Deadline: {new Date(c.deadline).toLocaleString()}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Link
-                      to={`/worker/tasks/${c.issue_id}`}
-                      className="rounded-lg border border-[#E5EBE7] px-2.5 py-1 text-[11px] font-medium text-[#17231E] hover:bg-[#F8FAF9]"
-                    >
-                      View
-                    </Link>
-                    {c.status === 'pending' && (
-                      <button
-                        type="button"
-                        disabled={isCoordPending}
-                        onClick={() => coordMutation.mutate({ id: c.id, status: 'in_progress' })}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#176B4D] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
-                      >
-                        <Play className="h-3 w-3" />
-                        {isCoordPending ? 'Starting...' : 'Start'}
-                      </button>
-                    )}
-                    {c.status !== 'completed' && (
-                      <button
-                        type="button"
-                        disabled={isCoordPending}
-                        onClick={() => coordMutation.mutate({ id: c.id, status: 'completed' })}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-                      >
-                        <CheckCircle2 className="h-3 w-3" />
-                        {isCoordPending ? 'Saving...' : 'Complete'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </div>
       )}
     </div>
