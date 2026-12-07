@@ -883,6 +883,154 @@ def review_ai_decision(
     return log
 
 
+def _build_report_dataset(
+    report_type: str,
+    org_id: UUID,
+    db: Session,
+) -> tuple[list[str], list[list[str]]]:
+    """Build headers and string rows for each government operational report type."""
+    issues = (
+        db.query(Issue)
+        .options(joinedload(Issue.category), joinedload(Issue.department))
+        .filter((Issue.organization_id == org_id) | (Issue.organization_id.is_(None)))
+        .order_by(Issue.created_at.desc())
+        .all()
+    )
+
+    if report_type == "department":
+        depts = (
+            db.query(Department)
+            .filter((Department.organization_id == org_id) | (Department.organization_id.is_(None)))
+            .order_by(Department.name.asc())
+            .all()
+        )
+        headers = ["Department", "Total Issues", "Open / Backlog", "Resolved", "Resolution Rate"]
+        rows: list[list[str]] = []
+        for dept in depts:
+            dept_issues = [i for i in issues if i.department_id == dept.id]
+            total = len(dept_issues)
+            resolved = sum(1 for i in dept_issues if i.status in _RESOLVED_STATUSES)
+            open_cnt = sum(1 for i in dept_issues if i.status in _OPEN_STATUSES)
+            rate = f"{round((resolved / total) * 100, 1)}%" if total else "0%"
+            rows.append([dept.name, str(total), str(open_cnt), str(resolved), rate])
+        unassigned = [i for i in issues if i.department_id is None]
+        if unassigned:
+            total = len(unassigned)
+            resolved = sum(1 for i in unassigned if i.status in _RESOLVED_STATUSES)
+            open_cnt = sum(1 for i in unassigned if i.status in _OPEN_STATUSES)
+            rate = f"{round((resolved / total) * 100, 1)}%" if total else "0%"
+            rows.append(["Unassigned", str(total), str(open_cnt), str(resolved), rate])
+        return headers, rows
+
+    if report_type == "ward":
+        wards = db.query(Ward).filter(Ward.organization_id == org_id).order_by(Ward.name.asc()).all()
+        headers = ["Ward", "Total Issues", "Unresolved", "Critical / High", "Resolution Rate"]
+        rows = []
+        for ward in wards:
+            w_issues = [i for i in issues if i.ward_id == ward.id]
+            total = len(w_issues)
+            unresolved = sum(1 for i in w_issues if i.status in _OPEN_STATUSES)
+            crit_high = sum(1 for i in w_issues if i.severity in {"critical", "high"})
+            resolved = sum(1 for i in w_issues if i.status in _RESOLVED_STATUSES)
+            rate = f"{round((resolved / total) * 100, 1)}%" if total else "0%"
+            rows.append([ward.name, str(total), str(unresolved), str(crit_high), rate])
+        no_ward = [i for i in issues if i.ward_id is None]
+        if no_ward:
+            total = len(no_ward)
+            unresolved = sum(1 for i in no_ward if i.status in _OPEN_STATUSES)
+            crit_high = sum(1 for i in no_ward if i.severity in {"critical", "high"})
+            resolved = sum(1 for i in no_ward if i.status in _RESOLVED_STATUSES)
+            rate = f"{round((resolved / total) * 100, 1)}%" if total else "0%"
+            rows.append(["Unassigned Ward", str(total), str(unresolved), str(crit_high), rate])
+        return headers, rows
+
+    if report_type == "hotspots":
+        severity_rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+        ward_map = {
+            w.id: w.name
+            for w in db.query(Ward).filter(Ward.organization_id == org_id).all()
+        }
+        grouped: dict[str, list[Issue]] = {}
+        for i in issues:
+            ward_name = ward_map.get(i.ward_id) if i.ward_id else None
+            area = (i.address or ward_name or "Unspecified Location")[:55]
+            grouped.setdefault(area, []).append(i)
+        headers = ["Location / Area", "Total Reports", "Open", "Highest Severity"]
+        sorted_groups = sorted(grouped.items(), key=lambda kv: len(kv[1]), reverse=True)
+        rows = [
+            [
+                area,
+                str(len(grp)),
+                str(sum(1 for i in grp if i.status in _OPEN_STATUSES)),
+                min((i.severity for i in grp), key=lambda s: severity_rank.get(s, 9)),
+            ]
+            for area, grp in sorted_groups
+        ]
+        return headers, rows
+
+    if report_type == "sla":
+        now = datetime.now(timezone.utc)
+        headers = ["Code", "Title", "Department", "Severity", "Status", "Deadline", "SLA State"]
+        rows = []
+        for i in issues:
+            if not i.resolution_deadline:
+                continue
+            dl = (
+                i.resolution_deadline.astimezone(timezone.utc)
+                if i.resolution_deadline.tzinfo
+                else i.resolution_deadline.replace(tzinfo=timezone.utc)
+            )
+            is_overdue = dl < now and i.status in _OPEN_STATUSES
+            rows.append(
+                [
+                    i.report_code,
+                    i.title[:50],
+                    i.department.name if i.department else "Unassigned",
+                    i.severity,
+                    i.status,
+                    dl.strftime("%Y-%m-%d"),
+                    "Overdue" if is_overdue else "On Track",
+                ]
+            )
+        return headers, rows
+
+    filtered = [i for i in issues if i.status in _OPEN_STATUSES] if report_type == "pending" else issues
+    headers = ["Code", "Title", "Category", "Department", "Severity", "Status", "Created"]
+    rows = [
+        [
+            i.report_code,
+            i.title[:55],
+            i.category.name if i.category else "Uncategorized",
+            i.department.name if i.department else "Unassigned",
+            i.severity,
+            i.status,
+            i.created_at.strftime("%Y-%m-%d"),
+        ]
+        for i in filtered
+    ]
+    return headers, rows
+
+
+@router.get("/reports/preview")
+def preview_government_report(
+    report_type: str = Query(default="monthly"),
+    current_user: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+):
+    """Return live report counts for all report types plus preview rows for the selected report."""
+    org_id = resolve_user_organization_id(current_user, db)
+    report_keys = ["monthly", "department", "ward", "sla", "pending", "hotspots"]
+    counts = {key: len(_build_report_dataset(key, org_id, db)[1]) for key in report_keys}
+    headers, rows = _build_report_dataset(report_type, org_id, db)
+    return {
+        "report_type": report_type,
+        "counts": counts,
+        "headers": headers,
+        "rows": rows[:25],
+        "total_rows": len(rows),
+    }
+
+
 @router.get("/reports/export")
 def export_government_report(
     report_type: str = Query(default="monthly"),
@@ -892,39 +1040,7 @@ def export_government_report(
 ):
     """Export government operational reports as CSV or PDF scoped to the organization."""
     org_id = resolve_user_organization_id(current_user, db)
-    issues = (
-        db.query(Issue)
-        .options(joinedload(Issue.category), joinedload(Issue.department))
-        .filter((Issue.organization_id == org_id) | (Issue.organization_id.is_(None)))
-        .order_by(Issue.created_at.desc())
-        .all()
-    )
-
-    if report_type == "pending":
-        rows_data = [i for i in issues if i.status in _OPEN_STATUSES]
-    elif report_type == "sla":
-        now = datetime.now(timezone.utc)
-        rows_data = [
-            i
-            for i in issues
-            if i.resolution_deadline and i.resolution_deadline.replace(tzinfo=timezone.utc) < now
-        ]
-    else:
-        rows_data = issues
-
-    headers = ["Code", "Title", "Category", "Department", "Severity", "Status", "Created"]
-    table_rows = [
-        [
-            i.report_code,
-            i.title[:60],
-            i.category.name if i.category else "Uncategorized",
-            i.department.name if i.department else "Unassigned",
-            i.severity,
-            i.status,
-            i.created_at.strftime("%Y-%m-%d"),
-        ]
-        for i in rows_data
-    ]
+    headers, table_rows = _build_report_dataset(report_type, org_id, db)
 
     if export_format.lower() == "pdf":
         now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")

@@ -134,20 +134,20 @@ export function GovernmentDashboardPage() {
         <StatCard title="SLA Overdue" value={kpis?.overdue_issues ?? 0} icon={AlertTriangle} accent="red" />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
-          <div className="mb-4 flex items-center gap-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-[#E5EBE7] bg-white p-4 shadow-2xs">
+          <div className="mb-3 flex items-center gap-2">
             <Building2 className="h-4 w-4 text-[#176B4D]" />
-            <h2 className="text-sm font-semibold text-[#17231E]">Department Performance</h2>
+            <h2 className="text-xs font-semibold text-[#17231E]">Department Performance</h2>
           </div>
-          <div className="h-64">
+          <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data?.department_performance ?? []}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
                 <XAxis dataKey="department" tick={{ fontSize: 11, fill: '#68766F' }} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#68766F' }} />
                 <Tooltip />
-                <Legend />
+                <Legend wrapperStyle={{ fontSize: '11px' }} />
                 <Bar dataKey="total" name="Total" fill="#3977C5" radius={[4, 4, 0, 0]} maxBarSize={28} />
                 <Bar dataKey="resolved" name="Resolved" fill="#176B4D" radius={[4, 4, 0, 0]} maxBarSize={28} />
               </BarChart>
@@ -155,12 +155,12 @@ export function GovernmentDashboardPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
-          <div className="mb-4 flex items-center gap-2">
+        <div className="rounded-xl border border-[#E5EBE7] bg-white p-4 shadow-2xs">
+          <div className="mb-3 flex items-center gap-2">
             <Landmark className="h-4 w-4 text-[#176B4D]" />
-            <h2 className="text-sm font-semibold text-[#17231E]">Ward-Level Distribution</h2>
+            <h2 className="text-xs font-semibold text-[#17231E]">Ward-Level Distribution</h2>
           </div>
-          <div className="h-64">
+          <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data?.ward_distribution ?? []} layout="vertical" margin={{ left: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
@@ -174,32 +174,45 @@ export function GovernmentDashboardPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         <div className="overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-2xs lg:col-span-7">
-          <div className="flex items-center gap-2 border-b border-[#E5EBE7] px-5 py-4">
-            <ShieldAlert className="h-4 w-4 text-[#D94B4B]" />
-            <h2 className="text-sm font-semibold text-[#17231E]">
-              Critical &amp; High Infrastructure Complaints
-            </h2>
+          <div className="flex items-center justify-between gap-2 border-b border-[#E5EBE7] px-4 py-3">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-[#D94B4B]" />
+              <h2 className="text-xs font-semibold text-[#17231E]">
+                Critical &amp; High Infrastructure Complaints ({data?.critical_complaints?.length ?? 0})
+              </h2>
+            </div>
+            <Link to="/admin" className="text-[11px] font-medium text-[#176B4D] hover:underline">
+              Open Triage
+            </Link>
           </div>
-          <div className="divide-y divide-[#E5EBE7]">
+          <div className="max-h-56 divide-y divide-[#E5EBE7] overflow-y-auto">
             {(data?.critical_complaints ?? []).length === 0 ? (
-              <p className="px-5 py-6 text-xs text-[#68766F]">No open critical or high complaints.</p>
+              <p className="px-4 py-5 text-xs text-[#68766F]">No open critical or high complaints.</p>
             ) : (
               data!.critical_complaints.map((c) => (
                 <Link
                   key={c.id}
                   to={`/admin/issues/${c.id}`}
-                  className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-[#F8FAF9]"
+                  className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-[#F8FAF9]"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-[#176B4D]">{c.report_code}</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[11px] font-medium text-[#176B4D]">
+                        {c.report_code}
+                      </span>
                       <PriorityBadge severity={c.severity} />
                       <StatusBadge status={c.status} />
                     </div>
-                    <div className="mt-1 truncate text-sm font-medium text-[#17231E]">{c.title}</div>
+                    <div className="mt-1 truncate text-xs font-semibold text-[#17231E]">{c.title}</div>
+                    {c.address && (
+                      <div className="mt-0.5 truncate text-[11px] text-[#68766F]">{c.address}</div>
+                    )}
                   </div>
+                  <span className="shrink-0 text-[11px] text-[#68766F]">
+                    {new Date(c.created_at).toLocaleDateString()}
+                  </span>
                 </Link>
               ))
             )}
@@ -207,13 +220,21 @@ export function GovernmentDashboardPage() {
         </div>
 
         <div className="overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-2xs lg:col-span-5">
-          <div className="flex items-center gap-2 border-b border-[#E5EBE7] px-5 py-4">
-            <Activity className="h-4 w-4 text-[#176B4D]" />
-            <h2 className="text-sm font-semibold text-[#17231E]">Recent Administrative Activity</h2>
+          <div className="flex items-center justify-between gap-2 border-b border-[#E5EBE7] px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Activity className="h-4 w-4 text-[#176B4D]" />
+              <h2 className="text-xs font-semibold text-[#17231E]">Recent Administrative Activity</h2>
+            </div>
+            <Link
+              to="/admin/audit-logs"
+              className="text-[11px] font-medium text-[#176B4D] hover:underline"
+            >
+              View all
+            </Link>
           </div>
-          <div className="divide-y divide-[#E5EBE7]">
+          <div className="max-h-56 divide-y divide-[#E5EBE7] overflow-y-auto">
             {(data?.recent_activity ?? []).map((act) => (
-              <div key={act.id} className="flex items-center justify-between px-5 py-3 text-xs">
+              <div key={act.id} className="flex items-center justify-between px-4 py-2 text-xs">
                 <span className="font-mono font-medium text-[#176B4D]">{act.action}</span>
                 <span className="text-[#68766F]">{new Date(act.created_at).toLocaleString()}</span>
               </div>

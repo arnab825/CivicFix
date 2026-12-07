@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { supabase } from './supabase';
+import { devLog } from './devLog';
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1',
@@ -16,3 +17,15 @@ api.interceptors.request.use(async (config) => {
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status ?? 0;
+    const method = (error?.config?.method || 'GET').toUpperCase();
+    const url = error?.config?.url || '';
+    const detail = error?.response?.data?.detail || error?.message || 'Request failed';
+    devLog(status >= 500 || status === 0 ? 'error' : 'warn', `api:${status} ${method} ${url}`, String(detail));
+    return Promise.reject(error);
+  },
+);

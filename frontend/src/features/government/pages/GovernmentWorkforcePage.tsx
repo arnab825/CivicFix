@@ -149,7 +149,7 @@ export function GovernmentWorkforcePage() {
                         assignDeptMutation.mutate({ workerId: w.id, departmentId: e.target.value })
                       }
                       disabled={assignDeptMutation.isPending}
-                      className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#17231E] focus:border-[#176B4D] focus:outline-none"
+                      className="rounded-lg border border-[#E5EBE7] bg-white py-1.5 pl-2.5 pr-8 text-xs font-medium text-[#17231E] focus:border-[#176B4D] focus:outline-none"
                     >
                       <option value="">Unassigned</option>
                       {departments.map((d) => (

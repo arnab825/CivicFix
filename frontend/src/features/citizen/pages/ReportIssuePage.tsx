@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, ImagePlus, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { devLog } from '@/lib/devLog';
 import type { IssueCategory, IssueSeverity } from '@/types';
 import { MapPanel } from '@/components/map/MapPanel';
 
@@ -180,10 +181,12 @@ export function ReportIssuePage() {
         }
       }
 
+      devLog('info', 'issue:created', `id=${created.id} severity=${severity}`);
       toast.success('Issue report submitted successfully!');
       navigate('/dashboard');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to submit issue. Please sign in first.';
+      devLog('warn', 'issue:submit_failed', msg);
       setError(msg);
       toast.error(msg);
     } finally {

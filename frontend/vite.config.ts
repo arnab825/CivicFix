@@ -7,6 +7,33 @@ function civicfixDevBanner(mode: string, env: Record<string, string>): Plugin {
   return {
     name: 'civicfix-dev-banner',
     configureServer(server) {
+      server.middlewares.use('/__dev-log', (req, res, next) => {
+        if (req.method !== 'POST') return next()
+        let raw = ''
+        req.on('data', (chunk) => {
+          raw += chunk
+          if (raw.length > 4096) req.destroy()
+        })
+        req.on('end', () => {
+          try {
+            const parsed = JSON.parse(raw || '{}') as {
+              level?: string
+              event?: string
+              detail?: string
+            }
+            const level = parsed.level || 'info'
+            const color =
+              level === 'error' ? '\x1b[31mERR' : level === 'warn' ? '\x1b[33mWARN' : '\x1b[36mINFO'
+            const detail = parsed.detail ? ` \x1b[90m- ${parsed.detail}\x1b[0m` : ''
+            console.log(`  ${color}\x1b[0m ${parsed.event || 'event'}${detail}`)
+          } catch {
+            // Ignore malformed dev log payload
+          }
+          res.statusCode = 204
+          res.end()
+        })
+      })
+
       server.httpServer?.once('listening', () => {
         const apiUrl = env.VITE_API_URL || 'http://localhost:8000/api/v1'
         const supabaseUrl = env.VITE_SUPABASE_URL

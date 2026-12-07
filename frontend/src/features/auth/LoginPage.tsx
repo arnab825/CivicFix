@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { PENDING_ROLE_COOKIE, setCookie, touchLastActive } from '@/lib/cookies';
+import { devLog } from '@/lib/devLog';
 import { isPasswordLeaked, LEAKED_PASSWORD_ERROR } from '@/lib/passwordSecurity';
 import { getDashboardPath, useAuthStore } from '@/store/authStore';
 import type { Profile, UserRole } from '@/types';
@@ -68,6 +69,7 @@ export function LoginPage() {
           },
         });
         if (err) throw err;
+        devLog('info', 'auth:signup_sent', `portal=${portal}`);
         toast.success('Verification email sent. Please check your inbox.');
         setMessage('Check your email for the verification link.');
       } else {
@@ -82,6 +84,7 @@ export function LoginPage() {
           });
           touchLastActive();
           setProfile(verifiedProfile);
+          devLog('info', 'auth:login_success', `role=${verifiedProfile.role}`);
           toast.success('Signed in successfully.');
           navigate(getDashboardPath(verifiedProfile.role), { replace: true });
         } catch (verifyErr: unknown) {
@@ -95,6 +98,7 @@ export function LoginPage() {
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Authentication failed';
+      devLog('warn', 'auth:login_failed', `portal=${portal} | ${msg}`);
       setError(msg);
       toast.error(msg, { duration: 7000 });
     } finally {
@@ -112,6 +116,7 @@ export function LoginPage() {
     // Persist portal choice in a short-lived cookie so the backend can enforce role isolation after OAuth
     setCookie(PENDING_ROLE_COOKIE, portal, 600);
     setAuthInProgress(true);
+    devLog('info', 'auth:oauth_start', `provider=google portal=${portal}`);
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
