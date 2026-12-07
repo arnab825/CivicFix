@@ -21,6 +21,12 @@ npm run dev
 
 This runs both the FastAPI backend (`http://localhost:8000`) and Vite frontend (`http://localhost:5173`) concurrently (`Ctrl+C` stops both). You can also run `npm run dev:backend` or `npm run dev:frontend` individually.
 
+| Service | Port | Local URL | Notes |
+| --- | --- | --- | --- |
+| **Frontend (Vite)** | `5173` | `http://localhost:5173` | `VITE_API_URL` targets `http://localhost:8000/api/v1` |
+| **Backend (FastAPI)** | `8000` | `http://localhost:8000` | API at `/api/v1`, Docs at `/docs`, Health at `/health` |
+| **CORS Allowed Origins** | `5173`, `3000` | `CORS_ORIGINS` | Configured in `backend/.env` |
+
 ### 1. Backend (FastAPI)
 
 ```bash

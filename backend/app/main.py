@@ -63,6 +63,7 @@ async def lifespan(_app: FastAPI):
     print(
         f"\n  \033[1;32mCivicFix API\033[0m  \033[90m({settings.ENVIRONMENT})\033[0m\n"
         f"  \033[32m->\033[0m  {label}:{' ' * (9 - len(label))}\033[36m{base_url}\033[0m\n"
+        f"  \033[32m->\033[0m  API:      \033[36m{base_url}{settings.API_V1_PREFIX}\033[0m\n"
         f"  \033[32m->\033[0m  Docs:     \033[36m{base_url}/docs\033[0m\n"
         f"  \033[32m->\033[0m  Database: \033[36m{_db_label()}\033[0m [{db_status}]\n",
         flush=True,
