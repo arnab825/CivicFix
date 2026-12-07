@@ -20,6 +20,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { getDashboardPath, useAuthStore } from '@/store/authStore';
 import type { AnalyticsSummary, AnalyticsTrends, Issue } from '@/types';
 import { CIVIC_IMAGES } from '@/features/public/assets/images';
 import { MapPanel } from '@/components/map/MapPanel';
@@ -130,6 +131,7 @@ const COMMUNITY_ROLES = [
 ];
 
 export function HomePage() {
+  const { profile } = useAuthStore();
   const [mapStatus, setMapStatus] = useState('');
   const [mapSearch, setMapSearch] = useState('');
   const [testimonialIdx, setTestimonialIdx] = useState(0);
@@ -645,7 +647,25 @@ export function HomePage() {
           <div className="mt-8 rounded-2xl border border-dashed border-[#E4EAE5] bg-white p-10 text-center">
             <p className="text-sm font-medium text-[#17231E]">No citizen reviews submitted yet.</p>
             <p className="mt-1 text-xs text-[#66736C]">
-              Sign in and rate a resolved issue from your Citizen Dashboard to share your experience.
+              {profile ? (
+                <>
+                  Rate a resolved issue from your{' '}
+                  <Link
+                    to={getDashboardPath(profile.role)}
+                    className="font-medium text-[#176B4D] hover:underline"
+                  >
+                    Dashboard
+                  </Link>{' '}
+                  to share your experience.
+                </>
+              ) : (
+                <>
+                  <Link to="/login" className="font-medium text-[#176B4D] hover:underline">
+                    Sign in
+                  </Link>{' '}
+                  and rate a resolved issue from your Citizen Dashboard to share your experience.
+                </>
+              )}
             </p>
           </div>
         ) : (

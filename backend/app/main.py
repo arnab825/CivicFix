@@ -21,6 +21,7 @@ from app.api.v1 import (
 )
 from app.core.config import get_settings
 from app.core.database import Base, engine
+from app.core.rate_limit import get_client_ip, rate_limiter, resolve_rate_limit
 
 settings = get_settings()
 
@@ -92,9 +93,30 @@ app.add_middleware(
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     start = time.perf_counter()
-    path = request.url.path
-    if request.url.query:
-        path = f"{path}?{request.url.query}"
+    raw_path = request.url.path
+    path = f"{raw_path}?{request.url.query}" if request.url.query else raw_path
+
+    rate_rule = None if request.method == "OPTIONS" else resolve_rate_limit(request.method, raw_path)
+    rate_limit_headers: dict[str, str] = {}
+    if rate_rule is not None:
+        tier, limit, window = rate_rule
+        ip = get_client_ip(request)
+        allowed, remaining, retry_after = rate_limiter.check(f"{tier}:{ip}", limit, window)
+        rate_limit_headers = {
+            "X-RateLimit-Limit": str(limit),
+            "X-RateLimit-Remaining": str(remaining),
+        }
+        if not allowed:
+            elapsed_ms = (time.perf_counter() - start) * 1000
+            print(
+                f"  \033[33m{request.method}\033[0m {path} \033[33m429\033[0m in {elapsed_ms:.0f}ms [rate-limit:{tier}]",
+                flush=True,
+            )
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                content={"detail": f"Rate limit exceeded for {tier} requests. Try again in {retry_after}s."},
+                headers={**rate_limit_headers, "Retry-After": str(retry_after)},
+            )
 
     try:
         response = await call_next(request)
@@ -107,11 +129,14 @@ async def log_requests(request: Request, call_next):
         logger.exception("Unhandled error on %s %s", request.method, path)
         raise
 
+    for hdr, val in rate_limit_headers.items():
+        response.headers[hdr] = val
+
     elapsed_ms = (time.perf_counter() - start) * 1000
-    status = response.status_code
-    color = "\033[32m" if status < 300 else "\033[33m" if status < 500 else "\033[31m"
+    status_code = response.status_code
+    color = "\033[32m" if status_code < 300 else "\033[33m" if status_code < 500 else "\033[31m"
     print(
-        f"  {color}{request.method}\033[0m {path} {color}{status}\033[0m in {elapsed_ms:.0f}ms",
+        f"  {color}{request.method}\033[0m {path} {color}{status_code}\033[0m in {elapsed_ms:.0f}ms",
         flush=True,
     )
     return response
