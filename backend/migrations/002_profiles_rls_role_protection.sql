@@ -16,7 +16,7 @@ BEGIN
     ) THEN
         CREATE POLICY profiles_select_own ON profiles
             FOR SELECT
-            USING (id = auth.uid());
+            USING (id = (select auth.uid()));
     END IF;
 
     IF NOT EXISTS (
@@ -25,8 +25,8 @@ BEGIN
     ) THEN
         CREATE POLICY profiles_update_own_safe ON profiles
             FOR UPDATE
-            USING (id = auth.uid())
-            WITH CHECK (id = auth.uid());
+            USING (id = (select auth.uid()))
+            WITH CHECK (id = (select auth.uid()));
     END IF;
 END $$;
 
@@ -35,10 +35,11 @@ REVOKE UPDATE (role, is_active, organization_id) ON profiles FROM anon, authenti
 
 -- 3. Trigger defense-in-depth: block role / is_active / organization_id tampering
 --    from any PostgREST/Supabase client JWT (anon or authenticated).
-CREATE OR REPLACE FUNCTION prevent_profile_privilege_escalation()
+CREATE OR REPLACE FUNCTION public.prevent_profile_privilege_escalation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     jwt_role TEXT := COALESCE(current_setting('request.jwt.claim.role', true), '');
@@ -70,4 +71,6 @@ DROP TRIGGER IF EXISTS trg_prevent_profile_privilege_escalation ON profiles;
 CREATE TRIGGER trg_prevent_profile_privilege_escalation
     BEFORE INSERT OR UPDATE ON profiles
     FOR EACH ROW
-    EXECUTE FUNCTION prevent_profile_privilege_escalation();
+    EXECUTE FUNCTION public.prevent_profile_privilege_escalation();
+
+REVOKE ALL ON FUNCTION public.prevent_profile_privilege_escalation() FROM PUBLIC, anon, authenticated;
