@@ -49,22 +49,26 @@ REVOKE ALL ON FUNCTION public.prevent_profile_privilege_escalation() FROM PUBLIC
 DROP POLICY IF EXISTS profiles_select_own ON public.profiles;
 CREATE POLICY profiles_select_own ON public.profiles
     FOR SELECT
+    TO authenticated
     USING (id = (select auth.uid()));
 
 DROP POLICY IF EXISTS profiles_update_own_safe ON public.profiles;
 CREATE POLICY profiles_update_own_safe ON public.profiles
     FOR UPDATE
+    TO authenticated
     USING (id = (select auth.uid()))
     WITH CHECK (id = (select auth.uid()));
 
 DROP POLICY IF EXISTS org_members_select_own ON public.organization_members;
 CREATE POLICY org_members_select_own ON public.organization_members
     FOR SELECT
+    TO authenticated
     USING (user_id = (select auth.uid()));
 
 DROP POLICY IF EXISTS org_select_member ON public.organizations;
 CREATE POLICY org_select_member ON public.organizations
     FOR SELECT
+    TO authenticated
     USING (
         id IN (
             SELECT om.organization_id
@@ -75,6 +79,7 @@ CREATE POLICY org_select_member ON public.organizations
 
 DROP POLICY IF EXISTS org_isolation_wards ON public.wards;
 CREATE POLICY org_isolation_wards ON public.wards
+    TO authenticated
     USING (
         organization_id IN (
             SELECT om.organization_id
@@ -85,6 +90,7 @@ CREATE POLICY org_isolation_wards ON public.wards
 
 DROP POLICY IF EXISTS org_isolation_coordinations ON public.department_coordinations;
 CREATE POLICY org_isolation_coordinations ON public.department_coordinations
+    TO authenticated
     USING (
         organization_id IN (
             SELECT om.organization_id
@@ -95,6 +101,7 @@ CREATE POLICY org_isolation_coordinations ON public.department_coordinations
 
 DROP POLICY IF EXISTS org_isolation_escalations ON public.escalations;
 CREATE POLICY org_isolation_escalations ON public.escalations
+    TO authenticated
     USING (
         organization_id IN (
             SELECT om.organization_id
@@ -105,6 +112,7 @@ CREATE POLICY org_isolation_escalations ON public.escalations
 
 DROP POLICY IF EXISTS org_isolation_ai_logs ON public.ai_decision_logs;
 CREATE POLICY org_isolation_ai_logs ON public.ai_decision_logs
+    TO authenticated
     USING (
         organization_id IN (
             SELECT om.organization_id
