@@ -30,12 +30,14 @@ python -m venv .venv
 pip install -r requirements.txt
 cp .env.example .env
 python -m app.utils.seed # Seeds 40 sample issues, categories, departments & demo profiles
-.\.venv\Scripts\python -m app.main
+.\.venv\Scripts\python -u -m app.main
 ```
 
-`app.main` reads `HOST` and `PORT` (defaulting to `127.0.0.1:8000` in development with `reload=True`, and `0.0.0.0:$PORT` with `reload=False` in production).
+`app.main` reads `HOST`, `PORT`, and `PUBLIC_URL` (defaulting to `http://localhost:8000` in development with `reload=True`, and `0.0.0.0:$PORT` with `reload=False` in production), runs a startup DB connectivity check, and logs HTTP requests/errors with response times.
 
-API Docs: `http://localhost:8000/docs`
+- **Service Info**: `http://localhost:8000/`
+- **Health Check**: `http://localhost:8000/health` (verifies database connectivity; returns `200` or `503`)
+- **API Docs**: `http://localhost:8000/docs`
 
 ### 2. Frontend (React + Vite)
 
