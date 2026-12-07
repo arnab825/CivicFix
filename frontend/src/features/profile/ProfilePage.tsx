@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera, CheckCircle2, Eye, EyeOff, KeyRound, LogOut, Mail, ShieldCheck, Trash2, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { isPasswordLeaked, LEAKED_PASSWORD_ERROR } from '@/lib/passwordSecurity';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/authStore';
 
@@ -188,6 +189,10 @@ export function ProfilePage() {
     }
     setUpdatingPassword(true);
     try {
+      if (await isPasswordLeaked(newPassword)) {
+        toast.error(LEAKED_PASSWORD_ERROR);
+        return;
+      }
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
       toast.success('Password updated successfully.');
@@ -235,6 +240,10 @@ export function ProfilePage() {
     }
     setUpdatingPassword(true);
     try {
+      if (await isPasswordLeaked(newPassword)) {
+        toast.error(LEAKED_PASSWORD_ERROR);
+        return;
+      }
       const { error: otpErr } = await supabase.auth.verifyOtp({
         email: profile.email,
         token: otpCode.trim(),

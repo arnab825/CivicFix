@@ -64,7 +64,8 @@ App URL: `http://localhost:5173`
 ## Access & Security
 
 - **Role Isolation**: Citizen, Field Worker, and Administrator portals enforce strict 1-account = 1-role verification on the backend (`/auth/verify-portal`).
-- **Database Protection**: Run [002_profiles_rls_role_protection.sql](backend/migrations/002_profiles_rls_role_protection.sql) in Supabase PostgreSQL to enable Row Level Security on `profiles` and block client-side privilege escalation (`role`, `is_active`, `organization_id`).
+- **Database Protection**: Run [002_profiles_rls_role_protection.sql](backend/migrations/002_profiles_rls_role_protection.sql) and [003_supabase_linter_security_perf_fixes.sql](backend/migrations/003_supabase_linter_security_perf_fixes.sql) in Supabase PostgreSQL to enable Row Level Security on `profiles` / org tables, block client-side privilege escalation (`role`, `is_active`, `organization_id`), harden trigger `search_path`, and add covering foreign-key indexes.
+- **Leaked Password Protection**: Signup and password-update flows check passwords against the HaveIBeenPwned k-anonymity Range API (`frontend/src/lib/passwordSecurity.ts`), sending only the first 5 characters of the SHA-1 hash.
 - **Staff Provisioning**: Administrator accounts are provisioned out-of-band by an authorized database owner; never commit staff credentials or SQL promotion commands to the repository.
 
 ## Project Structure
@@ -73,6 +74,7 @@ App URL: `http://localhost:5173`
 CivicFix/
 ├── package.json                 # Root workspace scripts (dev, dev:backend, dev:frontend via concurrently)
 ├── backend/
+│   ├── migrations/              # PostgreSQL/Supabase RLS, role protection & performance migrations
 │   └── app/
 │       ├── api/v1/              # FastAPI routers (auth, users, issues, assignments, departments, analytics, notifications, ml, government)
 │       ├── core/                # Config, SQLAlchemy database, Supabase JWT & RBAC security
@@ -97,7 +99,7 @@ CivicFix/
         │   ├── notifications/   # Unified Notification Inbox
         │   └── profile/         # Account, E.164 phone, Avatar, Session & Password/OTP settings
         ├── hooks/               # Realtime presence & issue subscription hooks
-        ├── lib/                 # Axios API client, Supabase cookie auth, Cloudinary helpers
+        ├── lib/                 # Axios API client, Supabase cookie auth, Cloudinary & HIBP password security helpers
         ├── store/               # Zustand auth store
         └── types/               # Shared TypeScript interfaces
 ```

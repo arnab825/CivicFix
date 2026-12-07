@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { PENDING_ROLE_COOKIE, setCookie, touchLastActive } from '@/lib/cookies';
+import { isPasswordLeaked, LEAKED_PASSWORD_ERROR } from '@/lib/passwordSecurity';
 import { getDashboardPath, useAuthStore } from '@/store/authStore';
 import type { Profile, UserRole } from '@/types';
 
@@ -54,6 +55,9 @@ export function LoginPage() {
     setLoading(true);
     try {
       if (isSignUp) {
+        if (await isPasswordLeaked(password)) {
+          throw new Error(LEAKED_PASSWORD_ERROR);
+        }
         const { error: err } = await supabase.auth.signUp({
           email,
           password,
