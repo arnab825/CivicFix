@@ -51,9 +51,9 @@ def resolve_rate_limit(method: str, path: str) -> tuple[str, int, int] | None:
     if not path.startswith("/api/"):
         return None
     if path.startswith("/api/v1/auth/verify-portal") or path.startswith("/api/v1/auth/me/request-worker-role") or path.startswith("/api/v1/auth/me/avatar"):
-        return ("auth", 20, 60)
+        return ("auth", 60, 60)
     if path.startswith("/api/v1/ml/") or path.endswith("/upload"):
-        return ("compute", 30, 60)
+        return ("compute", 60, 60)
     if method in {"POST", "PUT", "PATCH", "DELETE"}:
-        return ("write", 60, 60)
-    return ("read", 180, 60)
+        return ("write", 120, 60)
+    return ("read", 600, 60)
