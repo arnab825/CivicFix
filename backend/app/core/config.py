@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     HF_TRANSLATION_MODEL_HI_EN: str = "Helsinki-NLP/opus-mt-hi-en"
     HF_CLASSIFICATION_MODEL: str = "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"
     HF_EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    HF_GRADIO_CLASSIFIER_URL: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

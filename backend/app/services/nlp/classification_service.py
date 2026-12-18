@@ -119,6 +119,15 @@ class IssueClassificationService:
                 except Exception as exc:
                     logger.warning("Local fine-tuned classifier failed: %s", exc)
 
+        # 0.5 Remote Hugging Face Gradio Space classifier (used when Render Free has no PyTorch)
+        gradio_url = (settings.HF_GRADIO_CLASSIFIER_URL or "").strip().rstrip("/")
+        if gradio_url:
+            gradio_res = self._classify_via_gradio_space(
+                raw_text or query_text, allowed, gradio_url, settings.HF_TIMEOUT_SECONDS
+            )
+            if gradio_res is not None:
+                return gradio_res
+
         # 1. Hugging Face Zero-Shot Multilingual NLI (mDeBERTa-v3-base-mnli-xnli)
         if model_registry.is_hf_api_configured():
             candidate_labels = [
@@ -175,6 +184,51 @@ class IssueClassificationService:
             fallback_used=False,
             candidate_scores=candidate_scores,
         )
+
+    @staticmethod
+    def _classify_via_gradio_space(
+        text: str, allowed: set[str], base_url: str, timeout: float
+    ) -> ClassificationResult | None:
+        """Call a remote Hugging Face Gradio Space classifier via Gradio HTTP API."""
+        try:
+            call_resp = httpx.post(
+                f"{base_url}/gradio_api/call/classify",
+                json={"data": [text[:512]]},
+                timeout=timeout,
+            )
+            if call_resp.status_code != 200:
+                return None
+            event_id = call_resp.json().get("event_id")
+            if not event_id:
+                return None
+
+            stream_resp = httpx.get(
+                f"{base_url}/gradio_api/call/classify/{event_id}",
+                timeout=timeout,
+            )
+            if stream_resp.status_code != 200:
+                return None
+
+            for line in stream_resp.text.splitlines():
+                if not line.startswith("data:"):
+                    continue
+                payload = json.loads(line[5:].strip())
+                if isinstance(payload, list) and payload and isinstance(payload[0], dict):
+                    res = payload[0]
+                    slug = str(res.get("label", "")).strip()
+                    if slug in allowed:
+                        candidates = res.get("candidates")
+                        return ClassificationResult(
+                            predicted_slug=slug,
+                            confidence=round(float(res.get("score", 0.7)), 3),
+                            provider="hf_gradio_space",
+                            model_id=base_url,
+                            fallback_used=False,
+                            candidate_scores=candidates if isinstance(candidates, dict) else {},
+                        )
+        except Exception as exc:
+            logger.debug("HF Gradio Space classification failed: %s", exc)
+        return None
 
     @staticmethod
     def _classify_via_gemini(text: str, allowed: set[str]) -> ClassificationResult | None:
