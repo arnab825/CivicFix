@@ -127,9 +127,10 @@ def civic_chatbot(
     """Multilingual civic assistant supporting EN/BN/HI with strict ownership checks."""
     res = CivicChatbotService().respond(db=db, payload=payload, current_user=current_user)
     preview = res.reply.replace("\n", " ")[:120]
+    model_tag = f" model={res.model_id}" if res.model_id else ""
     print(
-        f"  \033[35m[AI Chat]\033[0m lang={res.detected_language} intent={res.intent} "
-        f"provider={res.provider} reports={len(res.verified_reports)}\n"
+        f"  \033[35m[AI Chat]\033[0m lang={res.detected_language} intent={res.intent} ({res.intent_source}) "
+        f"provider={res.provider}{model_tag} reports={len(res.verified_reports)}\n"
         f"            reply=\"{preview}{'...' if len(res.reply) > 120 else ''}\"",
         flush=True,
     )

@@ -45,3 +45,56 @@ CivicFix supports citizen civic issue reporting in **English (`en`)**, **Bengali
 ### Known Limitations
 - When `HF_API_TOKEN` is absent or returns `401/402/403/429`, `model_registry.py` activates a cooldown circuit breaker and falls back to in-process multilingual heuristics/char-ngrams so submission latency stays sub-10ms without blocking citizens.
 
+---
+
+## Multilingual AI Chatbot (`POST /api/v1/ml/chat`)
+- **Backend**: `CivicChatbotService` (`backend/app/services/nlp/chatbot_service.py`) detects `en`, `bn`, `hi`, and romanized Banglish/Hinglish (`TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4))` + `MultinomialNB` in `language_detection_service.py`), matches intents via keywords + `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` semantic similarity, and synthesizes replies via Gemini (`GEMINI_API_KEY` / `GEMINI_MODEL`) with localized deterministic fallbacks.
+- **Security**: Report status lookups (`CF-YYYY-XXXXXX`) strictly enforce `Issue.reporter_id == current_user.id` and never expose another citizen's report or modify database state.
+- **Frontend**: `CivicChatbotWidget.tsx` provides a custom language dropdown (`Auto`, `EN`, `বাংলা`, `हिन्दी`), wrapped starter prompts, agent/user avatars, conversation reset, and visually distinct **Verified Report Record** cards.
+
+---
+
+## Fine-Tuning Your Own Hugging Face Classifier
+1. Prepare a labelled JSON dataset (format: `[{"text": "...", "expected_category": "road-damage"}, ...]`; starter set at `backend/app/tests/nlp_eval_dataset.json`).
+2. Run the training script:
+   ```powershell
+   cd D:\CivicFix\backend
+   .\.venv\Scripts\python scripts\train_hf_classifier.py --data app\tests\nlp_eval_dataset.json
+   ```
+3. Point `backend/.env` to the saved model directory:
+   ```env
+   HF_MODE=local
+   HF_CLASSIFICATION_MODEL=models/civicfix-classifier
+   ```
+4. `IssueClassificationService` automatically loads `models/civicfix-classifier` (`provider="hf_local_finetuned"`).
+
+---
+
+## Commands Reference (`.md`)
+
+### Start Full-Stack Development Server (Auto-Restart Enabled)
+```bash
+npm run dev
+```
+
+### Install Hugging Face Local Dependencies (Backend `.venv`)
+```powershell
+cd backend
+.\.venv\Scripts\pip install torch --index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\pip install huggingface_hub transformers sentence-transformers
+```
+
+### Run Backend Tests (API, Multilingual NLP, Moderation & Duplicates, Chatbot)
+```powershell
+cd backend
+.\.venv\Scripts\python -m pytest app/tests/test_api.py app/tests/test_nlp.py app/tests/test_moderation_and_duplicates.py app/tests/test_chatbot.py -v
+```
+
+### Run Frontend Build, Lint & Unit Tests
+```powershell
+cd frontend
+npm run build
+npm run lint
+npm test
+```
+

@@ -104,8 +104,10 @@ class HFModelRegistry:
             if key in self._local_cache:
                 return self._local_cache[key]
             try:
+                print(f"  \033[35m[AI Model]\033[0m Loading local Hugging Face: {key} ...", flush=True)
                 loaded = loader()
                 self._local_cache[key] = loaded
+                print(f"  \033[35m[AI Model]\033[0m Ready: {key}", flush=True)
                 return loaded
             except Exception as exc:
                 logger.info("Local HF model '%s' unavailable, using fallback: %s", key, exc)

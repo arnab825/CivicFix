@@ -1,5 +1,6 @@
 import json
 import logging
+from pathlib import Path
 
 import httpx
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -96,6 +97,28 @@ class IssueClassificationService:
 
         settings = get_settings()
 
+        # 0. Local fine-tuned CivicFix Hugging Face classifier (if a local directory exists)
+        if settings.HF_MODE == "local" and Path(settings.HF_CLASSIFICATION_MODEL).exists():
+            local_cls = model_registry.get_local_pipeline(
+                f"cls:{settings.HF_CLASSIFICATION_MODEL}",
+                lambda: self._load_local_classifier(settings.HF_CLASSIFICATION_MODEL),
+            )
+            if local_cls is not None:
+                try:
+                    out = local_cls((raw_text or query_text)[:512])
+                    if isinstance(out, list) and out:
+                        slug = str(out[0].get("label", "")).strip()
+                        if slug in allowed:
+                            return ClassificationResult(
+                                predicted_slug=slug,
+                                confidence=round(float(out[0].get("score", 0.7)), 3),
+                                provider="hf_local_finetuned",
+                                model_id=settings.HF_CLASSIFICATION_MODEL,
+                                fallback_used=False,
+                            )
+                except Exception as exc:
+                    logger.warning("Local fine-tuned classifier failed: %s", exc)
+
         # 1. Hugging Face Zero-Shot Multilingual NLI (mDeBERTa-v3-base-mnli-xnli)
         if model_registry.is_hf_api_configured():
             candidate_labels = [
@@ -120,6 +143,12 @@ class IssueClassificationService:
 
         # 3. In-process multilingual keyword + char-ngram Naive Bayes fallback
         return self._local_fallback(raw_text, query_text, allowed)
+
+    @staticmethod
+    def _load_local_classifier(model_path: str):
+        from transformers import pipeline
+
+        return pipeline("text-classification", model=model_path)
 
     def _parse_zero_shot_response(
         self, raw: object, allowed: set[str]

@@ -57,6 +57,15 @@ def test_chatbot_multilingual_conversations_and_fallback():
         assert hi_res.json()["detected_language"] == "hi"
         assert hi_res.json()["intent"] == "categories"
 
+        # Mixed-language (Banglish)
+        banglish_res = client.post(
+            "/api/v1/ml/chat",
+            json={"message": "ki ki laagbe?", "preferred_language": "auto"},
+        )
+        assert banglish_res.status_code == 200
+        assert banglish_res.json()["detected_language"] == "bn"
+        assert banglish_res.json()["intent"] == "how_to_report"
+
         # Mixed-language (Hinglish)
         mix_res = client.post(
             "/api/v1/ml/chat",

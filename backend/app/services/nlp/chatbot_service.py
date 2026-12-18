@@ -10,11 +10,31 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.config import get_settings
 from app.models.issue import Issue, IssueCategory
 from app.models.user import Profile
+from app.services.nlp.embedding_service import MultilingualEmbeddingService
 from app.services.nlp.language_detection_service import LanguageDetectionService
 
 logger = logging.getLogger("civicfix.nlp.chatbot")
 
 _REPORT_CODE_RE = re.compile(r"\bCF-\d{4}-[A-Z0-9]{4,8}\b", re.IGNORECASE)
+
+# Multilingual intent prototypes for Hugging Face semantic matching
+_INTENT_PROTOTYPES: dict[str, list[str]] = {
+    "how_to_report": [
+        "How do I submit or file a new civic complaint and upload photos?",
+        "নতুন নাগরিক সমস্যা বা রাস্তার গর্ত কীভাবে রিপোর্ট করব এবং কী কী লাগবে?",
+        "नई नागरिक शिकायत कैसे दर्ज करें और फोटो कैसे अपलोड करें?",
+    ],
+    "check_status": [
+        "Check the current progress and status of my submitted report",
+        "আমার জমা দেওয়া রিপোর্টের বর্তমান অবস্থা ও স্ট্যাটাস দেখুন",
+        "मेरी दर्ज की गई रिपोर्ट की वर्तमान स्थिति और अपडेट बताएं",
+    ],
+    "categories": [
+        "What types of civic problems and issue categories does CivicFix support?",
+        "CivicFix-এ কী কী ধরনের সমস্যা বা বিভাগ রিপোর্ট করা যায়?",
+        "CivicFix में कौन-कौन सी समस्या श्रेणियां उपलब्ध हैं?",
+    ],
+}
 
 
 class ChatTurn(BaseModel):
@@ -48,7 +68,9 @@ class ChatResponse(BaseModel):
     language_name: str
     is_code_switched: bool = False
     intent: str
+    intent_source: str = "keyword"
     provider: str
+    model_id: str | None = None
     links: list[ChatActionLink] = Field(default_factory=list)
     verified_reports: list[VerifiedReportSnapshot] = Field(default_factory=list)
     disclaimer: str
@@ -120,10 +142,17 @@ _FALLBACK_REPLIES: dict[str, dict[str, str]] = {
 
 
 class CivicChatbotService:
-    """Multilingual CivicFix citizen assistant with strict backend ownership checks."""
+    """Multilingual CivicFix citizen assistant with HF semantic intent matching and strict ownership checks."""
 
-    def __init__(self, lang_service: LanguageDetectionService | None = None) -> None:
+    _prototype_cache: dict[str, list[list[float]]] | None = None
+
+    def __init__(
+        self,
+        lang_service: LanguageDetectionService | None = None,
+        embedding_service: MultilingualEmbeddingService | None = None,
+    ) -> None:
         self.lang_service = lang_service or LanguageDetectionService()
+        self.embedding_service = embedding_service or MultilingualEmbeddingService()
 
     def respond(
         self,
@@ -137,7 +166,7 @@ class CivicChatbotService:
         )
         lang = lang_res.detected_language if lang_res.detected_language in {"en", "bn", "hi"} else "en"
 
-        intent = self._detect_intent(payload.message, payload.history)
+        intent, intent_source = self._detect_intent(payload.message, payload.history)
         links: list[ChatActionLink] = []
         verified_reports: list[VerifiedReportSnapshot] = []
         factual_context = ""
@@ -232,7 +261,9 @@ class CivicChatbotService:
                 language_name=lang_res.language_name,
                 is_code_switched=lang_res.is_code_switched,
                 intent=intent,
+                intent_source=intent_source,
                 provider="gemini_multilingual",
+                model_id=get_settings().GEMINI_MODEL,
                 links=links,
                 verified_reports=verified_reports,
                 disclaimer=_DISCLAIMERS[lang],
@@ -256,14 +287,23 @@ class CivicChatbotService:
             language_name=lang_res.language_name,
             is_code_switched=lang_res.is_code_switched,
             intent=intent,
-            provider="deterministic_fallback",
+            intent_source=intent_source,
+            provider=(
+                "hf_semantic_intent"
+                if intent_source == "hf_semantic"
+                else "deterministic_fallback"
+            ),
+            model_id=(
+                get_settings().HF_EMBEDDING_MODEL
+                if intent_source == "hf_semantic" or CivicChatbotService._prototype_cache is not None
+                else None
+            ),
             links=links,
             verified_reports=verified_reports,
             disclaimer=_DISCLAIMERS[lang],
         )
 
-    @staticmethod
-    def _detect_intent(message: str, history: list[ChatTurn]) -> str:
+    def _detect_intent(self, message: str, history: list[ChatTurn]) -> tuple[str, str]:
         text = message.lower()
         if _REPORT_CODE_RE.search(message) or any(
             k in text
@@ -281,8 +321,8 @@ class CivicChatbotService:
                     "কীভাবে", "कैसे",
                 )
             ):
-                return "how_to_report"
-            return "check_status"
+                return "how_to_report", "keyword"
+            return "check_status", "keyword"
 
         if any(
             k in text
@@ -293,7 +333,7 @@ class CivicChatbotService:
                 "कैसे", "दर्ज", "शिकायत", "सबमिट", "kya chahiye",
             )
         ):
-            return "how_to_report"
+            return "how_to_report", "keyword"
 
         if any(
             k in text
@@ -303,15 +343,33 @@ class CivicChatbotService:
                 "श्रेणी", "श्रेणियां", "किस तरह",
             )
         ):
-            return "categories"
+            return "categories", "keyword"
 
         # Follow-up context inheritance
         if history and len(text.split()) <= 5:
             last_user = next((h.content.lower() for h in reversed(history) if h.role == "user"), "")
             if "status" in last_user or "cf-" in last_user:
-                return "check_status"
+                return "check_status", "context"
 
-        return "general"
+        # Hugging Face multilingual semantic intent matching (paraphrase-multilingual-MiniLM-L12-v2)
+        if CivicChatbotService._prototype_cache is None:
+            CivicChatbotService._prototype_cache = {
+                intent_key: [self.embedding_service.embed(p).vector for p in prompts]
+                for intent_key, prompts in _INTENT_PROTOTYPES.items()
+            }
+        query_vec = self.embedding_service.embed(message).vector
+        best_intent = "general"
+        best_sim = 0.0
+        for intent_key, proto_vecs in CivicChatbotService._prototype_cache.items():
+            for pvec in proto_vecs:
+                sim = self.embedding_service.cosine_similarity(query_vec, pvec)
+                if sim > best_sim:
+                    best_sim = sim
+                    best_intent = intent_key
+        if best_sim >= 0.48:
+            return best_intent, "hf_semantic"
+
+        return "general", "keyword"
 
     @staticmethod
     def _generate_llm_reply(
@@ -346,6 +404,10 @@ class CivicChatbotService:
             if resp.status_code == 200:
                 text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
                 return text or None
+            print(
+                f"  \033[33m[AI Gemini]\033[0m model={settings.GEMINI_MODEL} status={resp.status_code} -> using fallback",
+                flush=True,
+            )
         except Exception as exc:
             logger.debug("Chatbot Gemini call failed, using deterministic fallback: %s", exc)
         return None
