@@ -1,24 +1,40 @@
 import { useState } from 'react';
 import { CheckCircle2, Clock, Mail, MapPin, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
+import { api } from '@/lib/api';
 
 export function ContactPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [topic, setTopic] = useState('general');
   const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     if (name.trim().length < 2 || !email.includes('@') || message.trim().length < 10) {
       setError('Please enter your name, a valid email address, and a message (min 10 characters).');
       return;
     }
-    setSubmitted(true);
-    toast.success('Message sent! Thank you for contacting CivicFix.');
+    setSubmitting(true);
+    try {
+      await api.post('/contact', {
+        name: name.trim(),
+        email: email.trim(),
+        topic,
+        message: message.trim(),
+      });
+      setSubmitted(true);
+      toast.success('Message sent! Thank you for contacting CivicFix.');
+    } catch {
+      setError('Unable to send message right now. Please try again shortly.');
+      toast.error('Failed to send message.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -144,9 +160,10 @@ export function ContactPage() {
               </div>
               <button
                 type="submit"
-                className="w-full rounded-lg bg-[#176B4D] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#2E8B68]"
+                disabled={submitting}
+                className="w-full rounded-lg bg-[#176B4D] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#2E8B68] disabled:opacity-50"
               >
-                Send Message
+                {submitting ? 'Sending...' : 'Send Message'}
               </button>
             </form>
           )}

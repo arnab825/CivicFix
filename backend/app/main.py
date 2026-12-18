@@ -18,6 +18,7 @@ from app.api.v1 import (
     analytics,
     assignments,
     auth,
+    contact,
     departments,
     government,
     issues,
@@ -195,6 +196,7 @@ app.include_router(notifications.router, prefix=prefix)
 app.include_router(analytics.router, prefix=prefix)
 app.include_router(ml.router, prefix=prefix)
 app.include_router(government.router, prefix=prefix)
+app.include_router(contact.router, prefix=prefix)
 
 
 if __name__ == "__main__":
