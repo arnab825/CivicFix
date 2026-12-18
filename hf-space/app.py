@@ -3,6 +3,13 @@ from pathlib import Path
 import gradio as gr
 from transformers import pipeline
 
+try:
+    import spaces
+
+    _gpu_decorator = spaces.GPU
+except ImportError:
+    _gpu_decorator = lambda fn: fn
+
 MODEL_PATH = os.getenv("CIVICFIX_MODEL_PATH", "./civicfix-classifier")
 if MODEL_PATH.startswith(".") and not Path(MODEL_PATH).exists():
     MODEL_PATH = os.getenv("HF_FALLBACK_MODEL", "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli")
@@ -10,6 +17,7 @@ if MODEL_PATH.startswith(".") and not Path(MODEL_PATH).exists():
 classifier = pipeline("text-classification", model=MODEL_PATH, top_k=None)
 
 
+@_gpu_decorator
 def classify_issue(text: str) -> dict:
     cleaned = (text or "").strip()
     if not cleaned:

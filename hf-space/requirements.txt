@@ -1,4 +1,5 @@
 gradio>=5.0.0
+spaces
 transformers>=4.48.0
 torch>=2.2.0
 safetensors>=0.4.5
