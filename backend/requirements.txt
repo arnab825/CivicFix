@@ -15,3 +15,6 @@ joblib==1.4.2
 pytest==8.3.4
 pytest-asyncio==0.25.2
 phonenumbers==9.0.44
+huggingface_hub>=0.28.0
+transformers>=4.48.0
+sentence-transformers>=3.4.0

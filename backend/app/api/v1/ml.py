@@ -125,7 +125,12 @@ def civic_chatbot(
     db: Session = Depends(get_db),
 ) -> ChatResponse:
     """Multilingual civic assistant supporting EN/BN/HI with strict ownership checks."""
-    return CivicChatbotService().respond(db=db, payload=payload, current_user=current_user)
+    res = CivicChatbotService().respond(db=db, payload=payload, current_user=current_user)
+    print(
+        f"  [NLP Chat] lang={res.detected_language} intent={res.intent} provider={res.provider} reports={len(res.verified_reports)}",
+        flush=True,
+    )
+    return res
 
 
 @router.get("/nlp-health")
