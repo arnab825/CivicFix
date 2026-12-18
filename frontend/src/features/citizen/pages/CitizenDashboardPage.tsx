@@ -176,7 +176,7 @@ export function DashboardPage() {
       ) : (
         <div className="overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-2xs">
           <div className="flex flex-col justify-between gap-2.5 border-b border-[#E5EBE7] px-4 py-3 sm:flex-row sm:items-center">
-            <div className="inline-flex flex-wrap rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] p-0.5">
+            <div className="grid grid-cols-2 gap-1 rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] p-1 sm:inline-flex sm:flex-wrap">
               {(
                 [
                   { id: 'all', label: `All (${issues.length})` },
@@ -210,7 +210,80 @@ export function DashboardPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Card List */}
+          <div className="divide-y divide-[#E5EBE7] md:hidden">
+            {filteredIssues.length === 0 ? (
+              <p className="px-4 py-8 text-center text-xs text-[#68766F]">
+                No reports match the current filter.
+              </p>
+            ) : (
+              filteredIssues.slice(0, 20).map((issue) => {
+                const thumb = issue.images?.[0]?.public_url;
+                const canRate = issue.status === 'resolved' || issue.status === 'closed';
+                return (
+                  <div key={issue.id} className="space-y-2.5 p-3.5">
+                    <div className="flex items-start gap-2.5">
+                      {thumb && (
+                        <img
+                          src={thumb}
+                          alt={issue.title}
+                          className="h-10 w-10 shrink-0 rounded-md border border-[#E5EBE7] object-cover"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <Link
+                            to={`/issues/${issue.id}`}
+                            className="font-mono text-[11px] font-medium text-[#176B4D] hover:underline"
+                          >
+                            {issue.report_code}
+                          </Link>
+                          <span className="text-[11px] text-[#68766F]">
+                            {new Date(issue.created_at).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <Link
+                          to={`/issues/${issue.id}`}
+                          className="mt-0.5 block line-clamp-2 text-xs font-semibold text-[#17231E] hover:text-[#176B4D]"
+                        >
+                          {issue.title}
+                        </Link>
+                        <p className="mt-0.5 truncate text-[11px] text-[#68766F]">
+                          {issue.category?.name ?? 'Civic Issue'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <PriorityBadge severity={issue.severity} />
+                        <StatusBadge status={issue.status} />
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Link
+                          to={`/track?id=${issue.id}`}
+                          className="rounded-md border border-[#E5EBE7] bg-white px-2.5 py-1 text-[11px] font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+                        >
+                          Track
+                        </Link>
+                        {canRate && (
+                          <button
+                            type="button"
+                            onClick={() => setReviewIssue(issue)}
+                            className="inline-flex items-center gap-1 rounded-md bg-[#E8F1EC] px-2.5 py-1 text-[11px] font-medium text-[#176B4D] hover:bg-[#176B4D] hover:text-white"
+                          >
+                            <Star className="h-3 w-3" />
+                            Rate
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#E5EBE7] bg-[#F8FAF9] text-[11px] font-semibold uppercase tracking-wider text-[#68766F]">
                 <tr>

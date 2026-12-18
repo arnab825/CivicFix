@@ -154,15 +154,15 @@ export function LoginPage() {
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">
       <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[#E5EBE7] bg-white shadow-sm md:grid-cols-12">
         {/* Left Brand Panel */}
-        <div className="flex flex-col justify-between bg-[#176B4D] p-8 text-white md:col-span-5">
-          <div className="space-y-5">
+        <div className="flex flex-col justify-between bg-[#176B4D] p-5 text-white sm:p-8 md:col-span-5">
+          <div className="space-y-3 sm:space-y-5">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-bold text-[#176B4D]">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-xs font-bold text-[#176B4D] sm:h-8 sm:w-8 sm:text-sm">
                 C
               </div>
-              <span className="text-base font-semibold tracking-tight">CivicFix</span>
+              <span className="text-sm font-semibold tracking-tight sm:text-base">CivicFix</span>
             </div>
-            <h2 className="text-2xl font-bold leading-snug">
+            <h2 className="text-lg font-bold leading-snug sm:text-2xl">
               {portal === 'administrator'
                 ? 'Operations Console & Governance'
                 : portal === 'field_worker'
@@ -176,7 +176,7 @@ export function LoginPage() {
                   ? 'View assigned municipal tasks, update work progress on-site, and upload before-and-after completion evidence.'
                   : 'Connect citizens, municipal administrators, and field workers to turn public complaints into visible action.'}
             </p>
-            <ul className="space-y-2.5 pt-2 text-xs text-white/90">
+            <ul className="hidden space-y-2.5 pt-2 text-xs text-white/90 sm:block">
               {(portal === 'administrator'
                 ? [
                     'Report Verification & Triage',
@@ -202,7 +202,7 @@ export function LoginPage() {
               ))}
             </ul>
           </div>
-          <p className="mt-8 border-t border-white/15 pt-4 text-[11px] text-white/75">
+          <p className="mt-8 hidden border-t border-white/15 pt-4 text-[11px] text-white/75 sm:block">
             Every report matters. Every improvement counts.
           </p>
         </div>

@@ -276,9 +276,10 @@ export function MapPanel({
           )}
 
         {(() => {
-          const shouldCluster = issues.length > 25 && currentZoom < 14;
+          const uniqueIssues = Array.from(new Map(issues.map((i) => [i.id, i])).values());
+          const shouldCluster = uniqueIssues.length > 25 && currentZoom < 14;
           if (!shouldCluster) {
-            return issues.map((issue) => (
+            return uniqueIssues.map((issue) => (
               <Marker
                 key={issue.id}
                 position={[issue.latitude, issue.longitude]}

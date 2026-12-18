@@ -150,28 +150,31 @@ export function CivicChatbotWidget() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-50">
+    <div className={open ? 'fixed inset-x-2 bottom-2 z-50 sm:inset-auto sm:bottom-4 sm:right-4' : 'fixed bottom-4 right-4 z-50'}>
       {!open ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
+          title="CivicFix Assistant"
           aria-label="Open CivicFix Assistant"
-          className="inline-flex items-center gap-2 rounded-full bg-[#176B4D] px-4 py-2.5 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-[#2E8B68]"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-[#176B4D] text-white shadow-lg transition-colors hover:bg-[#2E8B68]"
         >
-          <MessageSquare className="h-4 w-4" />
-          <span>CivicFix Help</span>
+          <MessageSquare className="h-5 w-5" />
         </button>
       ) : (
-        <div className="flex h-[min(35rem,calc(100vh-2rem))] w-[min(25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-[#E5EBE7] bg-white shadow-2xl">
+        <div className="flex h-[min(36rem,calc(100dvh-5rem))] w-full flex-col overflow-hidden rounded-2xl border border-[#E5EBE7] bg-white shadow-2xl sm:h-[min(35rem,calc(100vh-2rem))] sm:w-[25rem]">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#E5EBE7] bg-[#176B4D] px-4 py-3 text-white">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15">
+          <div className="flex items-center justify-between gap-2 border-b border-[#E5EBE7] bg-[#176B4D] px-3.5 py-2.5 text-white sm:px-4 sm:py-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 sm:h-8 sm:w-8">
                 <Bot className="h-4 w-4 text-white" />
               </div>
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold">CivicFix Assistant</p>
-                <p className="text-[10px] text-white/80">English · বাংলা · हिन्दी</p>
+                <p className="truncate text-xs font-semibold">
+                  <span className="sm:hidden">CivicFix AI</span>
+                  <span className="hidden sm:inline">CivicFix Assistant</span>
+                </p>
+                <p className="whitespace-nowrap text-[10px] text-white/80">EN · বাংলা · हिन्दी</p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">

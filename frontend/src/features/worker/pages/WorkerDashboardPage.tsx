@@ -103,8 +103,11 @@ export function WorkerDashboardPage() {
         notes: `Marked ${status} by field worker`,
       });
     },
-    onSuccess: () => {
+    onSuccess: (_res, vars) => {
       toast.success('Primary assignment updated.');
+      queryClient.setQueryData<Assignment[]>(['worker-assignments'], (prev) =>
+        prev?.map((a) => (a.id === vars.id ? { ...a, status: vars.status } : a)),
+      );
       queryClient.invalidateQueries({ queryKey: ['worker-assignments'] });
     },
     onError: (err: unknown) => {
@@ -119,11 +122,17 @@ export function WorkerDashboardPage() {
       setPendingKey(`supporting:${id}`);
       return api.patch(`/government/my-coordinations/${id}`, { status });
     },
-    onSuccess: () => {
+    onSuccess: (_res, vars) => {
       toast.success('Supporting task updated.');
+      queryClient.setQueryData<WorkerCoordination[]>(['worker-coordinations'], (prev) =>
+        prev?.map((c) => (c.id === vars.id ? { ...c, status: vars.status } : c)),
+      );
       queryClient.invalidateQueries({ queryKey: ['worker-coordinations'] });
     },
-    onError: () => toast.error('Failed to update supporting task.'),
+    onError: (err: unknown) => {
+      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+      toast.error(detail ?? 'Failed to update supporting task.');
+    },
     onSettled: () => setPendingKey(null),
   });
 
@@ -230,7 +239,7 @@ export function WorkerDashboardPage() {
   const isError = errorAssignments || errorCoords;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-16 lg:pb-4">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-lg font-semibold tracking-tight text-[#17231E]">My Work</h1>
@@ -285,18 +294,20 @@ export function WorkerDashboardPage() {
           active={filter === 'supporting'}
           onClick={() => setFilter(filter === 'supporting' ? 'all' : 'supporting')}
         />
-        <StatCard
-          title="Completed Tasks"
-          value={completedCount}
-          icon={CheckCircle2}
-          accent="green"
-          active={filter === 'completed'}
-          onClick={() => setFilter(filter === 'completed' ? 'all' : 'completed')}
-        />
+        <div className="col-span-2 md:col-span-1">
+          <StatCard
+            title="Completed Tasks"
+            value={completedCount}
+            icon={CheckCircle2}
+            accent="green"
+            active={filter === 'completed'}
+            onClick={() => setFilter(filter === 'completed' ? 'all' : 'completed')}
+          />
+        </div>
       </div>
 
       {/* 6 Unified Filters */}
-      <div className="inline-flex flex-wrap rounded-lg border border-[#E5EBE7] bg-white p-0.5">
+      <div className="grid grid-cols-2 gap-1 rounded-lg border border-[#E5EBE7] bg-white p-1 sm:inline-flex sm:flex-wrap">
         {(
           [
             { id: 'all', label: `All Tasks (${totalCount})` },

@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 export function PublicFooter() {
   return (
     <footer className="border-t border-[#E5EBE7] bg-white">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto max-w-7xl px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:py-12">
+        <div className="grid grid-cols-2 gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           {/* Column 1: Brand */}
-          <div className="space-y-3">
+          <div className="col-span-2 space-y-3 lg:col-span-1">
             <div className="flex items-center gap-2.5">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#176B4D] text-sm font-bold text-white">
                 C
