@@ -31,6 +31,7 @@ export function AdminIssueDetailPage() {
   const queryClient = useQueryClient();
   const [commentText, setCommentText] = useState('');
   const [isInternal, setIsInternal] = useState(true);
+  const [moderationNotes, setModerationNotes] = useState('');
 
   const { data: issue, isLoading, isError } = useQuery({
     queryKey: ['admin-issue-detail', id],
@@ -60,6 +61,34 @@ export function AdminIssueDetailPage() {
     enabled: Boolean(id),
   });
 
+  const { data: duplicateCandidates = [] } = useQuery({
+    queryKey: ['admin-issue-duplicates', id],
+    queryFn: async () =>
+      (
+        await api.post<
+          {
+            issue_id: string;
+            report_code: string;
+            title: string;
+            translated_title?: string | null;
+            detected_language?: string | null;
+            category_slug?: string | null;
+            category_name?: string | null;
+            status?: string | null;
+            similarity_score: number;
+            distance_km: number;
+            match_reason?: string;
+          }[]
+        >('/ml/duplicates', {
+          text: `${issue?.title ?? ''} ${issue?.description ?? ''}`,
+          latitude: issue?.latitude ?? 0,
+          longitude: issue?.longitude ?? 0,
+          category_slug: issue?.category?.slug,
+        })
+      ).data.filter((d) => d.issue_id !== id),
+    enabled: Boolean(issue?.title && issue?.description),
+  });
+
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['admin-issue-detail', id] });
     queryClient.invalidateQueries({ queryKey: ['admin-issues'] });
@@ -87,6 +116,20 @@ export function AdminIssueDetailPage() {
       refresh();
     },
     onError: () => toast.error('Failed to post note.'),
+  });
+
+  const moderationMutation = useMutation({
+    mutationFn: async (action: 'mark_legitimate' | 'confirm_spam' | 'dismiss_flag') =>
+      api.post(`/issues/${id}/moderation`, {
+        action,
+        notes: moderationNotes.trim() || undefined,
+      }),
+    onSuccess: () => {
+      toast.success('Moderation decision saved.');
+      setModerationNotes('');
+      refresh();
+    },
+    onError: () => toast.error('Failed to save moderation decision.'),
   });
 
   if (isLoading) return <LoadingSkeleton rows={6} />;
@@ -196,6 +239,187 @@ export function AdminIssueDetailPage() {
           )}
         </div>
         <p className="mt-4 text-sm leading-relaxed text-[#17231E]">{issue.description}</p>
+
+        {/* Multilingual NLP Intelligence */}
+        <div className="mt-5 rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-[#176B4D]">
+              Multilingual NLP Analysis
+            </h2>
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="rounded-md border border-[#E5EBE7] bg-white px-2 py-0.5 font-medium text-[#17231E]">
+                Language: {(issue.detected_language || issue.preferred_language || 'en').toUpperCase()}
+                {issue.language_confidence != null ? ` (${Math.round(issue.language_confidence * 100)}%)` : ''}
+              </span>
+              {issue.is_code_switched && (
+                <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-medium text-[#D99A27]">
+                  Mixed / Code-Switched
+                </span>
+              )}
+              <span className="rounded-md bg-[#E8F1EC] px-2 py-0.5 font-medium text-[#176B4D]">
+                NLP: {issue.nlp_status || 'pending'}
+              </span>
+            </div>
+          </div>
+
+          {issue.translated_description && issue.translated_description !== issue.description && (
+            <div className="mt-3 rounded-lg border border-[#E5EBE7] bg-white p-3">
+              <p className="text-[11px] font-semibold text-[#68766F]">English Translation (Admin View)</p>
+              {issue.translated_title && issue.translated_title !== issue.title && (
+                <p className="mt-1 text-xs font-semibold text-[#17231E]">{issue.translated_title}</p>
+              )}
+              <p className="mt-1 text-xs leading-relaxed text-[#17231E]">
+                {issue.translated_description}
+              </p>
+            </div>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-[#68766F]">
+            <span>
+              Predicted Category:{' '}
+              <strong className="text-[#17231E]">
+                {issue.predicted_category_slug || issue.category?.slug || '—'}
+              </strong>
+              {issue.classification_confidence != null && (
+                <span> ({Math.round(issue.classification_confidence * 100)}% confidence)</span>
+              )}
+            </span>
+            {issue.nlp_model_version && (
+              <span className="truncate font-mono text-[11px]">Model: {issue.nlp_model_version}</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Independent Duplicate Detection & Moderation Review Sections */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* A. Duplicate Detection */}
+        <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[#17231E]">A. Semantic Duplicate Detection</h2>
+            <span className="rounded-md bg-[#F8FAF9] px-2 py-0.5 text-[11px] font-medium text-[#68766F] border border-[#E5EBE7]">
+              {duplicateCandidates.length} candidate(s)
+            </span>
+          </div>
+          {duplicateCandidates.length === 0 ? (
+            <p className="mt-3 text-xs text-[#68766F]">
+              No similar civic complaints detected within 2 km.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {duplicateCandidates.map((dup) => (
+                <div
+                  key={dup.issue_id}
+                  className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] p-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Link
+                      to={`/admin/issues/${dup.issue_id}`}
+                      className="font-semibold text-[#176B4D] hover:underline"
+                    >
+                      <span className="font-mono">{dup.report_code}</span> — {dup.title}
+                    </Link>
+                    <span className="font-medium text-[#17231E]">
+                      {Math.round(dup.similarity_score * 100)}% similar
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#68766F]">
+                    {(dup.category_name || dup.category_slug) && (
+                      <span className="rounded bg-[#E8F1EC] px-1.5 py-0.5 font-medium text-[#176B4D]">
+                        {dup.category_name || dup.category_slug}
+                      </span>
+                    )}
+                    {dup.status && (
+                      <span className="rounded bg-white px-1.5 py-0.5 capitalize border border-[#E5EBE7]">
+                        {dup.status.replace('_', ' ')}
+                      </span>
+                    )}
+                    <span>{dup.distance_km} km away</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* B. Moderation Review */}
+        <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[#17231E]">B. Moderation Review</h2>
+            <span
+              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                issue.moderation_status === 'flagged'
+                  ? 'bg-amber-50 text-[#D99A27] border border-amber-200'
+                  : issue.moderation_status === 'confirmed_spam'
+                    ? 'bg-red-50 text-[#D94B4B] border border-red-200'
+                    : 'bg-[#E8F1EC] text-[#176B4D]'
+              }`}
+            >
+              {(issue.moderation_status || 'clean').replace('_', ' ')}
+            </span>
+          </div>
+
+          <div className="mt-3 space-y-2 text-xs text-[#68766F]">
+            <p>
+              <strong className="text-[#17231E]">Flag Reason:</strong>{' '}
+              {issue.moderation_reason || 'No spam or abuse flags detected.'}
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <span>
+                <strong className="text-[#17231E]">Model Confidence:</strong>{' '}
+                {issue.moderation_confidence != null
+                  ? `${Math.round(issue.moderation_confidence * 100)}%`
+                  : '—'}
+              </span>
+              <span>
+                <strong className="text-[#17231E]">Detected Language:</strong>{' '}
+                {(issue.detected_language || issue.preferred_language || 'en').toUpperCase()}
+              </span>
+            </div>
+            {issue.moderation_reviewed_at && (
+              <p className="text-[11px]">
+                Last reviewed: {new Date(issue.moderation_reviewed_at).toLocaleString()}
+                {issue.moderation_notes ? ` · Note: "${issue.moderation_notes}"` : ''}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-3 space-y-2.5 border-t border-[#E5EBE7] pt-3">
+            <input
+              type="text"
+              value={moderationNotes}
+              onChange={(e) => setModerationNotes(e.target.value)}
+              placeholder="Optional internal moderation note..."
+              className="w-full rounded-lg border border-[#E5EBE7] px-3 py-1.5 text-xs focus:border-[#176B4D] focus:outline-none"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={moderationMutation.isPending}
+                onClick={() => moderationMutation.mutate('mark_legitimate')}
+                className="rounded-lg bg-[#176B4D] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
+              >
+                Mark as Legitimate
+              </button>
+              <button
+                type="button"
+                disabled={moderationMutation.isPending}
+                onClick={() => moderationMutation.mutate('dismiss_flag')}
+                className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-1.5 text-xs font-medium text-[#17231E] hover:bg-[#E8F1EC] disabled:opacity-50"
+              >
+                Dismiss Flag
+              </button>
+              <button
+                type="button"
+                disabled={moderationMutation.isPending}
+                onClick={() => moderationMutation.mutate('confirm_spam')}
+                className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-[#D94B4B] hover:bg-[#D94B4B] hover:text-white disabled:opacity-50"
+              >
+                Confirm Spam
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Evidence Photos */}

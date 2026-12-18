@@ -117,6 +117,7 @@ def create_issue(db: Session, payload: IssueCreate, reporter: Profile) -> Issue:
         latitude=payload.latitude,
         longitude=payload.longitude,
         address=payload.address,
+        preferred_language=(payload.preferred_language or "auto"),
         reporter_id=reporter.id,
     )
     db.add(issue)

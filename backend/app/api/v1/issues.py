@@ -4,7 +4,7 @@ from typing import Literal
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
@@ -29,6 +29,7 @@ from app.schemas.issue import (
     PublicReviewOut,
 )
 from app.services.issue_service import create_issue, transition_issue_status
+from app.services.nlp import enrich_issue_nlp_background
 
 router = APIRouter(prefix="/issues", tags=["Issues"])
 
@@ -122,11 +123,14 @@ def get_map_clusters(
 @router.post("", response_model=IssueOut, status_code=status.HTTP_201_CREATED)
 def submit_issue(
     payload: IssueCreate,
+    background_tasks: BackgroundTasks,
     current_user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Issue:
-    """Create a new civic issue report."""
-    return create_issue(db=db, payload=payload, reporter=current_user)
+    """Create a new civic issue report and enqueue non-blocking multilingual NLP enrichment."""
+    issue = create_issue(db=db, payload=payload, reporter=current_user)
+    background_tasks.add_task(enrich_issue_nlp_background, issue.id)
+    return issue
 
 
 @router.get("/{issue_id}", response_model=IssueDetailOut)
@@ -648,3 +652,36 @@ def toggle_issue_reaction(
         )
     db.commit()
     return _reaction_summary(db, issue_id, current_user.id)
+
+
+class ModerationDecisionRequest(BaseModel):
+    action: Literal["mark_legitimate", "confirm_spam", "dismiss_flag"]
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+@router.post("/{issue_id}/moderation", response_model=IssueOut)
+def review_issue_moderation(
+    issue_id: UUID,
+    payload: ModerationDecisionRequest,
+    current_user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Issue:
+    """Allow administrators to review, approve, dismiss, or confirm spam flags on an issue."""
+    if current_user.role != UserRole.ADMINISTRATOR.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only administrators can perform moderation reviews.",
+        )
+    issue = db.query(Issue).filter(Issue.id == issue_id).first()
+    if issue is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found.")
+
+    from app.services.nlp import ModerationReviewService
+
+    return ModerationReviewService.apply_admin_decision(
+        db=db,
+        issue=issue,
+        admin=current_user,
+        action=payload.action,
+        notes=payload.notes,
+    )

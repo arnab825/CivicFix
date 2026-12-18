@@ -11,6 +11,7 @@ import { MapPanel } from '@/components/map/MapPanel';
 export function ReportIssuePage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
+  const [preferredLanguage, setPreferredLanguage] = useState<'auto' | 'en' | 'bn' | 'hi'>('auto');
   const [categoryId, setCategoryId] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -19,9 +20,29 @@ export function ReportIssuePage() {
   const [address, setAddress] = useState('');
   const [coords, setCoords] = useState<[number, number]>([40.7128, -74.006]);
   const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
+  const [suggestedCategoryMatch, setSuggestedCategoryMatch] = useState<{
+    id: string;
+    name: string;
+    confidence: number;
+    detectedLanguage: string;
+    translatedText?: string | null;
+  } | null>(null);
   const [nearbyDuplicates, setNearbyDuplicates] = useState<
-    { issue_id: string; report_code: string; title: string; similarity_score: number; distance_km: number }[]
+    {
+      issue_id: string;
+      report_code: string;
+      title: string;
+      translated_title?: string | null;
+      detected_language?: string | null;
+      category_slug?: string | null;
+      category_name?: string | null;
+      status?: string | null;
+      similarity_score: number;
+      distance_km: number;
+      match_reason?: string;
+    }[]
   >([]);
+  const [supportedDuplicateIds, setSupportedDuplicateIds] = useState<Record<string, boolean>>({});
   const [photos, setPhotos] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
@@ -68,13 +89,28 @@ export function ReportIssuePage() {
     }
     try {
       const text = `${title} ${description}`.toLowerCase();
-      const { data } = await api.post<{ predicted_slug: string; confidence: number }>(
-        '/ml/classify',
-        { text: `${title} ${description}` }
-      );
+      const { data } = await api.post<{
+        predicted_slug: string;
+        confidence: number;
+        detected_language?: string;
+        language_name?: string;
+        translated_text?: string | null;
+      }>('/ml/classify', {
+        text: `${title} ${description}`,
+        preferred_language: preferredLanguage,
+      });
       const match = categories.find((c) => c.slug === data.predicted_slug);
       if (match) {
-        setCategoryId(match.id);
+        setSuggestedCategoryMatch({
+          id: match.id,
+          name: match.name,
+          confidence: data.confidence,
+          detectedLanguage: data.language_name || data.detected_language || 'English',
+          translatedText: data.translated_text,
+        });
+        if (!categoryId) {
+          setCategoryId(match.id);
+        }
       }
 
       // Detect urgency from description keywords and score via /ml/priority-score
@@ -96,9 +132,9 @@ export function ReportIssuePage() {
 
       const catLabel = match ? match.name : data.predicted_slug;
       setAiSuggestion(
-        `AI Suggested: ${catLabel} (${Math.round(data.confidence * 100)}%) · Priority: ${prio.recommended_priority.toUpperCase()} (Score ${prio.score}/100)`
+        `Detected: ${data.language_name || 'English'} · Suggested: ${catLabel} (${Math.round(data.confidence * 100)}%) · Priority: ${prio.recommended_priority.toUpperCase()} (${prio.score}/100)`
       );
-      toast.success('AI category & priority applied.');
+      toast.success('AI language & category suggestion ready.');
     } catch {
       // Optional ML feature; ignore if unavailable
     }
@@ -140,16 +176,40 @@ export function ReportIssuePage() {
 
   const checkNearbyArea = async (lat: number, lng: number) => {
     try {
+      const selectedCat = categories.find((c) => c.id === categoryId);
       const { data } = await api.post<
-        { issue_id: string; report_code: string; title: string; similarity_score: number; distance_km: number }[]
+        {
+          issue_id: string;
+          report_code: string;
+          title: string;
+          translated_title?: string | null;
+          detected_language?: string | null;
+          category_slug?: string | null;
+          category_name?: string | null;
+          status?: string | null;
+          similarity_score: number;
+          distance_km: number;
+          match_reason?: string;
+        }[]
       >('/ml/duplicates', {
         text: `${title} ${description}`,
         latitude: lat,
         longitude: lng,
+        category_slug: selectedCat?.slug,
       });
       setNearbyDuplicates(data);
     } catch {
       setNearbyDuplicates([]);
+    }
+  };
+
+  const handleSupportExisting = async (issueId: string) => {
+    try {
+      await api.post(`/issues/${issueId}/reactions`, { reaction_type: 'support' });
+      setSupportedDuplicateIds((prev) => ({ ...prev, [issueId]: true }));
+      toast.success('Supported existing report! Thank you for helping prioritize it.');
+    } catch {
+      toast.error('Please sign in to support an existing report.');
     }
   };
 
@@ -165,6 +225,7 @@ export function ReportIssuePage() {
         latitude: coords[0],
         longitude: coords[1],
         address: address || undefined,
+        preferred_language: preferredLanguage,
       });
 
       if (photos.length > 0) {
@@ -226,7 +287,25 @@ export function ReportIssuePage() {
       <div className="rounded-xl border border-[#E5EBE7] bg-white p-6 shadow-2xs">
         {step === 1 && (
           <div className="space-y-4">
-            <h2 className="text-base font-semibold text-[#17231E]">1. Issue Details &amp; Category</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-[#17231E]">1. Issue Details &amp; Category</h2>
+              <div className="flex items-center gap-2">
+                <label htmlFor="report-language" className="text-xs font-medium text-[#68766F]">
+                  Language:
+                </label>
+                <select
+                  id="report-language"
+                  value={preferredLanguage}
+                  onChange={(e) => setPreferredLanguage(e.target.value as 'auto' | 'en' | 'bn' | 'hi')}
+                  className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1 text-xs font-medium text-[#17231E] focus:border-[#176B4D] focus:outline-none"
+                >
+                  <option value="auto">Auto-detect (EN / BN / HI)</option>
+                  <option value="en">English</option>
+                  <option value="bn">বাংলা (Bengali)</option>
+                  <option value="hi">हिन्दी (Hindi)</option>
+                </select>
+              </div>
+            </div>
             <div>
               <label className="block text-sm font-medium text-[#17231E]">Title</label>
               <input
@@ -266,7 +345,23 @@ export function ReportIssuePage() {
                 </button>
               </div>
               {aiSuggestion && (
-                <p className="mt-1 text-xs text-[#2E8B68]">{aiSuggestion}</p>
+                <div className="mt-2 rounded-lg border border-[#176B4D]/20 bg-[#E8F1EC]/50 p-2.5 text-xs text-[#17231E]">
+                  <p className="font-medium text-[#176B4D]">{aiSuggestion}</p>
+                  {suggestedCategoryMatch?.translatedText && (
+                    <p className="mt-1 text-[#68766F]">
+                      English preview: <span className="italic">{suggestedCategoryMatch.translatedText}</span>
+                    </p>
+                  )}
+                  {suggestedCategoryMatch && categoryId !== suggestedCategoryMatch.id && (
+                    <button
+                      type="button"
+                      onClick={() => setCategoryId(suggestedCategoryMatch.id)}
+                      className="mt-1.5 rounded bg-[#176B4D] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#2E8B68]"
+                    >
+                      Apply Suggested: {suggestedCategoryMatch.name}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -388,14 +483,55 @@ export function ReportIssuePage() {
               height="320px"
             />
             {nearbyDuplicates.length > 0 && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-[#17231E]">
-                <p className="font-semibold text-[#D99A27]">
-                  AI Area Alert: {nearbyDuplicates.length} similar report(s) detected within 2 km
-                </p>
-                <ul className="mt-1.5 space-y-1 text-[#68766F]">
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-[#17231E]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold text-[#D99A27]">
+                    Similar reports may already exist near this location.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="rounded-md bg-white px-2.5 py-1 text-[11px] font-medium text-[#17231E] border border-amber-200 hover:bg-amber-100/50"
+                  >
+                    Continue Submitting New Report
+                  </button>
+                </div>
+                <ul className="mt-2 space-y-2 text-[#68766F]">
                   {nearbyDuplicates.map((d) => (
-                    <li key={d.issue_id}>
-                      <span className="font-mono">{d.report_code}</span> — {d.title} ({d.distance_km} km away)
+                    <li
+                      key={d.issue_id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200/70 bg-white px-3 py-2"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-medium text-[#17231E]">
+                          <span className="font-mono text-[#176B4D]">{d.report_code}</span> — {d.title}
+                        </p>
+                        {d.translated_title && d.translated_title !== d.title && (
+                          <p className="text-[11px] text-[#68766F]">EN: {d.translated_title}</p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#68766F]">
+                          {(d.category_name || d.category_slug) && (
+                            <span className="rounded bg-[#E8F1EC] px-1.5 py-0.5 font-medium text-[#176B4D]">
+                              {d.category_name || d.category_slug}
+                            </span>
+                          )}
+                          {d.status && (
+                            <span className="rounded bg-[#F8FAF9] px-1.5 py-0.5 capitalize border border-[#E5EBE7]">
+                              {d.status.replace('_', ' ')}
+                            </span>
+                          )}
+                          <span>~{d.distance_km} km away</span>
+                          <span>· {Math.round(d.similarity_score * 100)}% similar</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={Boolean(supportedDuplicateIds[d.issue_id])}
+                        onClick={() => void handleSupportExisting(d.issue_id)}
+                        className="shrink-0 rounded-md border border-[#176B4D] px-2.5 py-1 text-[11px] font-medium text-[#176B4D] hover:bg-[#E8F1EC] disabled:border-[#E5EBE7] disabled:bg-[#E8F1EC] disabled:text-[#68766F]"
+                      >
+                        {supportedDuplicateIds[d.issue_id] ? 'Supported' : 'Support Existing Report'}
+                      </button>
                     </li>
                   ))}
                 </ul>

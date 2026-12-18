@@ -16,11 +16,14 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import get_current_user, require_roles
 from app.models.government import AIDecisionLog, HumanDecisionStatus
-from app.models.issue import Issue, IssueSeverity, IssueStatus, IssueStatusHistory
+from app.models.issue import Issue, IssueCategory, IssueSeverity, IssueStatus, IssueStatusHistory
 from app.models.operations import Assignment, AssignmentStatus, AuditLog
 from app.models.user import Department, Profile, UserRole
 from app.services.email_service import send_email_notification
 from app.services.issue_service import create_notification, log_audit
+from app.services.nlp import ModerationReviewService, analyze_issue_text, duplicate_service, model_registry
+from app.services.nlp.moderation_service import ModerationScreeningResult
+from app.services.nlp.schemas import NLPAnalysisResult
 
 router = APIRouter(prefix="/ml", tags=["AI/ML (Optional)"])
 
@@ -56,25 +59,40 @@ _model_stats: dict[str, object] = {
 
 class ClassifyRequest(BaseModel):
     text: str = Field(..., min_length=5, max_length=2000)
+    preferred_language: str | None = Field(default="auto", max_length=16)
 
 
 class ClassifyResponse(BaseModel):
     predicted_slug: str
     confidence: float
+    detected_language: str = "en"
+    language_name: str = "English"
+    is_code_switched: bool = False
+    translated_text: str | None = None
+    model_id: str | None = None
+    fallback_used: bool = False
 
 
 class DuplicateCheckRequest(BaseModel):
     text: str = Field(..., min_length=5, max_length=2000)
     latitude: float
     longitude: float
+    category_slug: str | None = None
 
 
 class DuplicateCandidate(BaseModel):
     issue_id: UUID
     report_code: str
     title: str
+    translated_title: str | None = None
+    detected_language: str | None = None
+    category_slug: str | None = None
+    category_name: str | None = None
+    status: str | None = None
     similarity_score: float
+    semantic_score: float = 0.0
     distance_km: float
+    match_reason: str = ""
 
 
 class PriorityRequest(BaseModel):
@@ -99,53 +117,66 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-@router.post("/classify", response_model=ClassifyResponse)
-def classify_issue(payload: ClassifyRequest) -> ClassifyResponse:
-    """Predict issue category slug using Gemini (when configured) with Scikit-learn fallback."""
-    settings = get_settings()
-    valid_slugs = {
-        "road-damage",
-        "garbage-and-waste",
-        "streetlight-problems",
-        "water-leakage",
-        "drainage-problems",
-        "public-infrastructure",
-        "sanitation",
-        "other",
-    }
-    if settings.GEMINI_API_KEY:
-        try:
-            prompt = (
-                "Classify this civic issue into exactly one slug from: "
-                + ", ".join(sorted(valid_slugs))
-                + '. Return ONLY JSON: {"slug": "<slug>", "confidence": 0.95}. '
-                + f"Issue: {payload.text}"
-            )
-            resp = httpx.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent",
-                params={"key": settings.GEMINI_API_KEY},
-                json={"contents": [{"parts": [{"text": prompt}]}]},
-                timeout=10.0,
-            )
-            if resp.status_code == 200:
-                raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
-                raw = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-                parsed = json.loads(raw)
-                slug = str(parsed.get("slug", "")).strip()
-                if slug in valid_slugs:
-                    return ClassifyResponse(
-                        predicted_slug=slug,
-                        confidence=round(float(parsed.get("confidence", 0.9)), 3),
-                    )
-        except Exception:
-            pass
+@router.get("/nlp-health")
+def nlp_health_check():
+    """Return Hugging Face NLP configuration and model readiness metadata."""
+    return model_registry.health_check()
 
-    vec = _vectorizer.transform([payload.text])
-    probs = _classifier.predict_proba(vec)[0]
-    best_idx = int(probs.argmax())
+
+@router.post("/screen-moderation", response_model=ModerationScreeningResult)
+def screen_moderation(
+    payload: ClassifyRequest,
+    _admin: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+) -> ModerationScreeningResult:
+    """Screen text for spam, malicious links, gibberish, or abusive language (Admin preview)."""
+    return ModerationReviewService().screen_issue(title="", description=payload.text)
+
+
+@router.post("/analyze", response_model=NLPAnalysisResult)
+def analyze_multilingual_text(
+    payload: ClassifyRequest,
+    db: Session = Depends(get_db),
+) -> NLPAnalysisResult:
+    """Detect language, translate to English, and classify a civic complaint without saving."""
+    valid_slugs = {
+        row[0] for row in db.query(IssueCategory.slug).filter(IssueCategory.is_active.is_(True)).all()
+    }
+    return analyze_issue_text(
+        title="",
+        description=payload.text,
+        preferred_language=payload.preferred_language,
+        valid_slugs=valid_slugs or None,
+    )
+
+
+@router.post("/classify", response_model=ClassifyResponse)
+def classify_issue(
+    payload: ClassifyRequest,
+    db: Session = Depends(get_db),
+) -> ClassifyResponse:
+    """Predict issue category slug across English, Bengali, and Hindi using Hugging Face with fallbacks."""
+    valid_slugs = {
+        row[0] for row in db.query(IssueCategory.slug).filter(IssueCategory.is_active.is_(True)).all()
+    }
+    analysis = analyze_issue_text(
+        title="",
+        description=payload.text,
+        preferred_language=payload.preferred_language,
+        valid_slugs=valid_slugs or None,
+    )
     return ClassifyResponse(
-        predicted_slug=str(_classifier.classes_[best_idx]),
-        confidence=round(float(probs[best_idx]), 3),
+        predicted_slug=analysis.classification.predicted_slug,
+        confidence=analysis.classification.confidence,
+        detected_language=analysis.language.detected_language,
+        language_name=analysis.language.language_name,
+        is_code_switched=analysis.language.is_code_switched,
+        translated_text=(
+            analysis.description_translation.translated_text
+            if analysis.description_translation.was_translated
+            else None
+        ),
+        model_id=analysis.classification.model_id,
+        fallback_used=analysis.classification.fallback_used,
     )
 
 
@@ -153,31 +184,31 @@ def classify_issue(payload: ClassifyRequest) -> ClassifyResponse:
 def detect_duplicates(
     payload: DuplicateCheckRequest, db: Session = Depends(get_db)
 ) -> list[DuplicateCandidate]:
-    """Identify potential duplicate issues using TF-IDF cosine similarity and geographic distance."""
-    recent_issues = db.query(Issue).order_by(Issue.created_at.desc()).limit(100).all()
-    if not recent_issues:
-        return []
-
-    corpus = [f"{i.title} {i.description}" for i in recent_issues]
-    vec = TfidfVectorizer(stop_words="english")
-    matrix = vec.fit_transform(corpus + [payload.text])
-    sims = cosine_similarity(matrix[-1:], matrix[:-1])[0]
-
-    candidates: list[DuplicateCandidate] = []
-    for issue, sim in zip(recent_issues, sims):
-        dist = _haversine_km(payload.latitude, payload.longitude, issue.latitude, issue.longitude)
-        if sim >= 0.25 and dist <= 2.0:
-            candidates.append(
-                DuplicateCandidate(
-                    issue_id=issue.id,
-                    report_code=issue.report_code,
-                    title=issue.title,
-                    similarity_score=round(float(sim), 3),
-                    distance_km=round(dist, 3),
-                )
-            )
-    candidates.sort(key=lambda c: c.similarity_score, reverse=True)
-    return candidates[:5]
+    """Identify cross-language semantic duplicate issues with geo-proximity and category weighting."""
+    matches = duplicate_service.find_duplicates(
+        db=db,
+        text=payload.text,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        category_slug=payload.category_slug,
+    )
+    return [
+        DuplicateCandidate(
+            issue_id=m.issue_id,
+            report_code=m.report_code,
+            title=m.title,
+            translated_title=m.translated_title,
+            detected_language=m.detected_language,
+            category_slug=m.category_slug,
+            category_name=m.category_name,
+            status=m.status,
+            similarity_score=m.similarity_score,
+            semantic_score=m.semantic_score,
+            distance_km=m.distance_km,
+            match_reason=m.match_reason,
+        )
+        for m in matches
+    ]
 
 
 @router.post("/priority-score", response_model=PriorityResponse)

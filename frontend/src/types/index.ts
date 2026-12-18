@@ -96,6 +96,24 @@ export interface Issue {
   images: IssueImage[];
   status_history?: IssueStatusHistory[];
   comments?: IssueComment[];
+  preferred_language?: string | null;
+  detected_language?: string | null;
+  language_confidence?: number | null;
+  is_code_switched?: boolean;
+  translated_title?: string | null;
+  translated_description?: string | null;
+  predicted_category_slug?: string | null;
+  classification_confidence?: number | null;
+  nlp_status?: string | null;
+  nlp_model_version?: string | null;
+  moderation_status?: string | null;
+  moderation_reason?: string | null;
+  moderation_confidence?: number | null;
+  moderation_flags?: string | null;
+  moderation_model_version?: string | null;
+  moderation_reviewed_by?: string | null;
+  moderation_reviewed_at?: string | null;
+  moderation_notes?: string | null;
 }
 
 export interface Assignment {

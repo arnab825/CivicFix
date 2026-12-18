@@ -1,0 +1,77 @@
+[
+  {
+    "text": "Deep pothole on main road damaging vehicles near Salt Lake",
+    "expected_language": "en",
+    "expected_category": "road-damage"
+  },
+  {
+    "text": "Overflowing garbage bin and uncollected trash pile on Park Street",
+    "expected_language": "en",
+    "expected_category": "garbage-and-waste"
+  },
+  {
+    "text": "Streetlight not working and road is completely dark at night",
+    "expected_language": "en",
+    "expected_category": "streetlight-problems"
+  },
+  {
+    "text": "Burst water pipe leaking clean water onto the sidewalk",
+    "expected_language": "en",
+    "expected_category": "water-leakage"
+  },
+  {
+    "text": "Blocked storm drain causing severe waterlogging after rain",
+    "expected_language": "en",
+    "expected_category": "drainage-problems"
+  },
+  {
+    "text": "রাস্তায় বড় গর্ত হয়েছে এবং পিচ ভেঙে গেছে",
+    "expected_language": "bn",
+    "expected_category": "road-damage"
+  },
+  {
+    "text": "রাস্তার পাশে ময়লা আবর্জনা জমে আছে ডাস্টবিন উপচে পড়ছে",
+    "expected_language": "bn",
+    "expected_category": "garbage-and-waste"
+  },
+  {
+    "text": "রাস্তার বাতি জ্বলছে না রাতে পুরো অন্ধকার থাকে",
+    "expected_language": "bn",
+    "expected_category": "streetlight-problems"
+  },
+  {
+    "text": "জলের পাইপ ফেটে রাস্তায় জল বয়ে যাচ্ছে",
+    "expected_language": "bn",
+    "expected_category": "water-leakage"
+  },
+  {
+    "text": "নর্দমা বন্ধ হয়ে রাস্তায় জল জমেছে",
+    "expected_language": "bn",
+    "expected_category": "drainage-problems"
+  },
+  {
+    "text": "सड़क पर बड़ा गड्ढा है और डामर टूट गया है",
+    "expected_language": "hi",
+    "expected_category": "road-damage"
+  },
+  {
+    "text": "घर के पास कचरा और कूड़ा फैला हुआ है",
+    "expected_language": "hi",
+    "expected_category": "garbage-and-waste"
+  },
+  {
+    "text": "गली की स्ट्रीटलाइट खराब है रात में अंधेरा रहता है",
+    "expected_language": "hi",
+    "expected_category": "streetlight-problems"
+  },
+  {
+    "text": "पानी की पाइप लाइन फट गई है और पानी बह रहा है",
+    "expected_language": "hi",
+    "expected_category": "water-leakage"
+  },
+  {
+    "text": "नाली जाम होने से सड़क पर जलभराव हो गया है",
+    "expected_language": "hi",
+    "expected_category": "drainage-problems"
+  }
+]

@@ -95,6 +95,33 @@ class Issue(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     citizen_dispute_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # Multilingual NLP enrichment fields (non-blocking, preserves original title & description)
+    preferred_language: Mapped[str | None] = mapped_column(String(16), nullable=True, default="auto")
+    detected_language: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    language_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_code_switched: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    translated_title: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    translated_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    predicted_category_slug: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    classification_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    nlp_status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
+    nlp_model_version: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    embedding_vector: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Spam & abuse moderation screening (human admin retains final decision)
+    moderation_status: Mapped[str] = mapped_column(String(24), default="clean", nullable=False)
+    moderation_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    moderation_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    moderation_flags: Mapped[str | None] = mapped_column(Text, nullable=True)
+    moderation_model_version: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    moderation_reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    moderation_reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    moderation_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     category: Mapped["IssueCategory"] = relationship("IssueCategory", back_populates="issues")
     department: Mapped["Department | None"] = relationship("Department", back_populates="issues")
     reporter: Mapped["Profile"] = relationship("Profile", foreign_keys=[reporter_id])

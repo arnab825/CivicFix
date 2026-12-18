@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-4-hydrogen"
 
+    # Optional Hugging Face Multilingual NLP
+    HF_API_TOKEN: str = ""
+    HF_MODE: str = "hybrid"  # hybrid | inference_api | local
+    HF_TIMEOUT_SECONDS: float = 8.0
+    HF_LANG_DETECT_MODEL: str = "papluca/xlm-roberta-base-language-detection"
+    HF_TRANSLATION_MODEL_BN_EN: str = "Helsinki-NLP/opus-mt-bn-en"
+    HF_TRANSLATION_MODEL_HI_EN: str = "Helsinki-NLP/opus-mt-hi-en"
+    HF_CLASSIFICATION_MODEL: str = "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"
+    HF_EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

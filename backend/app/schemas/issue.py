@@ -57,6 +57,7 @@ class IssueCreate(BaseModel):
     latitude: float = Field(..., ge=-90, le=90)
     longitude: float = Field(..., ge=-180, le=180)
     address: str | None = Field(default=None, max_length=300)
+    preferred_language: str | None = Field(default="auto", max_length=16)
 
 
 class IssueStatusUpdate(BaseModel):
@@ -87,6 +88,24 @@ class IssueOut(ORMBase):
     created_at: datetime
     updated_at: datetime
     images: list[IssueImageOut] = []
+    preferred_language: str | None = None
+    detected_language: str | None = None
+    language_confidence: float | None = None
+    is_code_switched: bool = False
+    translated_title: str | None = None
+    translated_description: str | None = None
+    predicted_category_slug: str | None = None
+    classification_confidence: float | None = None
+    nlp_status: str = "pending"
+    nlp_model_version: str | None = None
+    moderation_status: str = "clean"
+    moderation_reason: str | None = None
+    moderation_confidence: float | None = None
+    moderation_flags: str | None = None
+    moderation_model_version: str | None = None
+    moderation_reviewed_by: UUID | None = None
+    moderation_reviewed_at: datetime | None = None
+    moderation_notes: str | None = None
 
 
 class IssueDetailOut(IssueOut):
