@@ -200,7 +200,7 @@ def get_analytics_dashboard(
         by_department=by_department,
         monthly_trends=monthly_trends,
         insights=insights,
-        recent_issues=issues[:20],
+        recent_issues=issues[:20] if current_user is not None else [],
     )
 
 

@@ -284,13 +284,25 @@ def government_dashboard(
 
     now = datetime.now(timezone.utc)
     total = len(issues)
+    pending_verification = sum(
+        1 for i in issues if i.status in {IssueStatus.SUBMITTED.value, IssueStatus.UNDER_REVIEW.value}
+    )
+    awaiting_assignment = sum(1 for i in issues if i.status == IssueStatus.VERIFIED.value)
+    active_operations = sum(
+        1 for i in issues if i.status in {IssueStatus.ASSIGNED.value, IssueStatus.IN_PROGRESS.value}
+    )
     resolved = sum(1 for i in issues if i.status in _RESOLVED_STATUSES)
     pending = sum(1 for i in issues if i.status in _OPEN_STATUSES)
     overdue = sum(
         1
         for i in issues
         if i.resolution_deadline is not None
-        and i.resolution_deadline.replace(tzinfo=timezone.utc) < now
+        and (
+            i.resolution_deadline.astimezone(timezone.utc)
+            if i.resolution_deadline.tzinfo
+            else i.resolution_deadline.replace(tzinfo=timezone.utc)
+        )
+        < now
         and i.status in _OPEN_STATUSES
     )
     res_rate = round((resolved / total) * 100.0, 1) if total > 0 else 0.0
@@ -332,7 +344,36 @@ def government_dashboard(
         for i in issues
         if i.severity in {IssueSeverity.CRITICAL.value, IssueSeverity.HIGH.value}
         and i.status in _OPEN_STATUSES
-    ][:10]
+    ][:8]
+
+    recent_reports = [
+        {
+            "id": str(i.id),
+            "report_code": i.report_code,
+            "title": i.title,
+            "status": i.status,
+            "severity": i.severity,
+            "department": i.department.name if i.department else "Unassigned",
+            "address": i.address,
+            "created_at": i.created_at.isoformat(),
+        }
+        for i in issues[:8]
+    ]
+
+    workers_q = db.query(Profile).filter(Profile.role == UserRole.FIELD_WORKER.value)
+    if org_id:
+        workers_q = workers_q.filter((Profile.organization_id == org_id) | (Profile.organization_id.is_(None)))
+    workers = workers_q.all()
+    active_workers = [w for w in workers if w.is_active]
+    pending_worker_approvals = sum(1 for w in workers if not w.is_active)
+    open_assignments = (
+        db.query(Assignment)
+        .filter(Assignment.status.in_([AssignmentStatus.PENDING.value, AssignmentStatus.ACCEPTED.value]))
+        .all()
+    )
+    busy_worker_ids = {a.worker_id for a in open_assignments}
+    busy_workers = sum(1 for w in active_workers if w.id in busy_worker_ids)
+    available_workers = max(0, len(active_workers) - busy_workers)
 
     recent_logs = (
         db.query(AuditLog)
@@ -346,6 +387,9 @@ def government_dashboard(
         "organization_id": str(org_id) if org_id else None,
         "kpis": {
             "total_issues": total,
+            "pending_verification": pending_verification,
+            "awaiting_assignment": awaiting_assignment,
+            "active_operations": active_operations,
             "resolved_issues": resolved,
             "pending_issues": pending,
             "overdue_issues": overdue,
@@ -357,6 +401,14 @@ def government_dashboard(
         ],
         "ward_distribution": [{"ward": k, "count": v} for k, v in ward_stats.items()],
         "critical_complaints": critical_issues,
+        "recent_reports": recent_reports,
+        "workforce_overview": {
+            "active_workers": len(active_workers),
+            "pending_approval": pending_worker_approvals,
+            "available_workers": available_workers,
+            "busy_workers": busy_workers,
+            "open_assignments": len(open_assignments),
+        },
         "recent_activity": [
             {
                 "id": str(l.id),
@@ -587,6 +639,19 @@ def create_coordination(
     if org_id and issue.organization_id and issue.organization_id != org_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cross-organization access denied.")
 
+    if payload.assigned_worker_id is not None:
+        worker = (
+            db.query(Profile)
+            .filter(
+                Profile.id == payload.assigned_worker_id,
+                Profile.role == UserRole.FIELD_WORKER.value,
+                Profile.is_active.is_(True),
+            )
+            .first()
+        )
+        if worker is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active field worker not found.")
+
     coord = DepartmentCoordination(
         issue_id=issue.id,
         organization_id=org_id or issue.organization_id,
@@ -628,6 +693,17 @@ def update_coordination(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Coordination task not found.")
     coord.status = payload.status.value
     if payload.assigned_worker_id is not None:
+        worker = (
+            db.query(Profile)
+            .filter(
+                Profile.id == payload.assigned_worker_id,
+                Profile.role == UserRole.FIELD_WORKER.value,
+                Profile.is_active.is_(True),
+            )
+            .first()
+        )
+        if worker is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Active field worker not found.")
         coord.assigned_worker_id = payload.assigned_worker_id
     if payload.task_description is not None:
         coord.task_description = payload.task_description
@@ -1102,12 +1178,17 @@ def list_my_coordinations(
             "report_code": issue_map[c.issue_id].report_code if c.issue_id in issue_map else "",
             "issue_title": issue_map[c.issue_id].title if c.issue_id in issue_map else "",
             "issue_address": issue_map[c.issue_id].address if c.issue_id in issue_map else None,
+            "issue_severity": issue_map[c.issue_id].severity if c.issue_id in issue_map else "medium",
+            "issue_status": issue_map[c.issue_id].status if c.issue_id in issue_map else "assigned",
+            "latitude": issue_map[c.issue_id].latitude if c.issue_id in issue_map else None,
+            "longitude": issue_map[c.issue_id].longitude if c.issue_id in issue_map else None,
             "department_name": dept_map[c.department_id].name if c.department_id in dept_map else "",
             "role_type": c.role_type,
             "task_description": c.task_description,
             "status": c.status,
             "deadline": c.deadline.isoformat() if c.deadline else None,
             "created_at": c.created_at.isoformat(),
+            "updated_at": c.updated_at.isoformat() if c.updated_at else c.created_at.isoformat(),
         }
         for c in coords
     ]
@@ -1130,9 +1211,44 @@ def update_my_coordination(
     ):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not assigned to you.")
 
+    if coord.status == payload.status.value:
+        return coord
+
+    allowed_coord_transitions = {
+        CoordinationStatus.PENDING.value: {CoordinationStatus.IN_PROGRESS.value, CoordinationStatus.COMPLETED.value},
+        CoordinationStatus.IN_PROGRESS.value: {CoordinationStatus.COMPLETED.value},
+        CoordinationStatus.COMPLETED.value: set(),
+    }
+    if payload.status.value not in allowed_coord_transitions.get(coord.status, set()):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid coordination transition from '{coord.status}' to '{payload.status.value}'.",
+        )
+
     coord.status = payload.status.value
     if payload.status == CoordinationStatus.COMPLETED:
         coord.completed_at = datetime.now(timezone.utc)
+
+    issue = db.query(Issue).filter(Issue.id == coord.issue_id).first()
+    if issue and issue.assigned_worker_id and issue.assigned_worker_id != current_user.id:
+        create_notification(
+            db,
+            issue.assigned_worker_id,
+            issue.id,
+            "coordination_updated",
+            "Supporting Task Updated",
+            f"Supporting task on {issue.report_code} is now {coord.status.replace('_', ' ')}.",
+        )
+    if coord.supervisor_id and coord.supervisor_id != current_user.id:
+        create_notification(
+            db,
+            coord.supervisor_id,
+            coord.issue_id,
+            "coordination_updated",
+            "Coordination Task Updated",
+            f"Coordination task is now {coord.status.replace('_', ' ')}.",
+        )
+
     log_audit(
         db,
         current_user.id,

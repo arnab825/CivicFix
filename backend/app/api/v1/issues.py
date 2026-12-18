@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import get_current_user, get_optional_user
-from app.models.issue import Issue, IssueComment, IssueImage, IssueStatus
+from app.models.issue import ImageType, Issue, IssueComment, IssueImage, IssueStatus
 from app.models.operations import Feedback
 from app.models.user import Profile, UserRole
 from app.schemas.issue import (
@@ -171,6 +171,30 @@ def update_issue_status(
     return transition_issue_status(db=db, issue=issue, payload=payload, actor=current_user)
 
 
+def _ensure_issue_image_access(db: Session, issue: Issue, current_user: Profile) -> None:
+    """Allow image uploads only by administrators, the reporter, primary worker, or supporting workers."""
+    if current_user.role == UserRole.ADMINISTRATOR.value:
+        return
+    if issue.reporter_id == current_user.id or issue.assigned_worker_id == current_user.id:
+        return
+    from app.models.government import DepartmentCoordination
+
+    is_supporting_worker = (
+        db.query(DepartmentCoordination.id)
+        .filter(
+            DepartmentCoordination.issue_id == issue.id,
+            DepartmentCoordination.assigned_worker_id == current_user.id,
+        )
+        .first()
+        is not None
+    )
+    if not is_supporting_worker:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to upload images for this issue.",
+        )
+
+
 @router.post("/{issue_id}/images", response_model=IssueImageOut, status_code=status.HTTP_201_CREATED)
 def add_issue_image(
     issue_id: UUID,
@@ -182,6 +206,7 @@ def add_issue_image(
     issue = db.query(Issue).filter(Issue.id == issue_id).first()
     if issue is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found.")
+    _ensure_issue_image_access(db, issue, current_user)
 
     image = IssueImage(
         issue_id=issue.id,
@@ -200,7 +225,7 @@ def add_issue_image(
 def upload_issue_image(
     issue_id: UUID,
     file: UploadFile = File(...),
-    image_type: str = Query(default="report"),
+    image_type: ImageType = Query(default=ImageType.REPORT),
     current_user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> IssueImage:
@@ -215,13 +240,20 @@ def upload_issue_image(
     issue = db.query(Issue).filter(Issue.id == issue_id).first()
     if issue is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found.")
+    _ensure_issue_image_access(db, issue, current_user)
+
+    if file.content_type and not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only image files are allowed.")
+
+    file_bytes = file.file.read()
+    if len(file_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image size exceeds 10MB limit.")
 
     timestamp = int(time.time())
     folder = f"civicfix/{issue.report_code}"
     params_to_sign = f"folder={folder}&timestamp={timestamp}{settings.CLOUDINARY_API_SECRET}"
     signature = hashlib.sha1(params_to_sign.encode("utf-8")).hexdigest()
 
-    file_bytes = file.file.read()
     resp = httpx.post(
         f"https://api.cloudinary.com/v1_1/{settings.CLOUDINARY_CLOUD_NAME}/image/upload",
         data={
@@ -242,7 +274,7 @@ def upload_issue_image(
         uploaded_by=current_user.id,
         storage_path=data["public_id"],
         public_url=data["secure_url"],
-        image_type=image_type,
+        image_type=image_type.value,
     )
     db.add(image)
     db.commit()
@@ -472,10 +504,19 @@ def get_issue_coordinations(
     issue = db.query(Issue).filter(Issue.id == issue_id).first()
     if issue is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found.")
+
+    coords = (
+        db.query(DepartmentCoordination)
+        .filter(DepartmentCoordination.issue_id == issue.id)
+        .order_by(DepartmentCoordination.created_at.asc())
+        .all()
+    )
+    coord_worker_ids = {c.assigned_worker_id for c in coords if c.assigned_worker_id}
     is_allowed = (
         current_user.role == UserRole.ADMINISTRATOR.value
         or issue.reporter_id == current_user.id
         or issue.assigned_worker_id == current_user.id
+        or current_user.id in coord_worker_ids
     )
     if not is_allowed:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied.")
@@ -486,20 +527,34 @@ def get_issue_coordinations(
         if ward:
             ward_name = f"{ward.name} ({ward.code})"
 
-    coords = (
-        db.query(DepartmentCoordination)
-        .filter(DepartmentCoordination.issue_id == issue.id)
-        .order_by(DepartmentCoordination.created_at.asc())
-        .all()
-    )
     dept_ids = {c.department_id for c in coords}
+    if issue.department_id:
+        dept_ids.add(issue.department_id)
     dept_map = (
         {d.id: d for d in db.query(Department).filter(Department.id.in_(dept_ids)).all()}
         if dept_ids
         else {}
     )
+
+    worker_ids = set(coord_worker_ids)
+    if issue.assigned_worker_id:
+        worker_ids.add(issue.assigned_worker_id)
+    worker_map = (
+        {w.id: w for w in db.query(Profile).filter(Profile.id.in_(worker_ids)).all()}
+        if worker_ids
+        else {}
+    )
+
     return {
         "ward_name": ward_name,
+        "primary_department_name": (
+            dept_map[issue.department_id].name if issue.department_id in dept_map else None
+        ),
+        "primary_worker_name": (
+            worker_map[issue.assigned_worker_id].full_name
+            if issue.assigned_worker_id in worker_map
+            else None
+        ),
         "coordinations": [
             {
                 "id": str(c.id),
@@ -507,6 +562,12 @@ def get_issue_coordinations(
                 "role_type": c.role_type,
                 "task_description": c.task_description,
                 "status": c.status,
+                "assigned_worker_id": str(c.assigned_worker_id) if c.assigned_worker_id else None,
+                "assigned_worker_name": (
+                    worker_map[c.assigned_worker_id].full_name
+                    if c.assigned_worker_id in worker_map
+                    else None
+                ),
                 "deadline": c.deadline.isoformat() if c.deadline else None,
             }
             for c in coords

@@ -314,7 +314,23 @@ export function App() {
               }
             />
             <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <Navigate to="/admin" replace />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/triage"
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
                   <AdminDashboardPage />
@@ -338,6 +354,30 @@ export function App() {
               }
             />
             <Route
+              path="/admin/wards"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentWardsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/coordination"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentCoordinationPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/workforce"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentWorkforcePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin/audit-logs"
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
@@ -357,7 +397,31 @@ export function App() {
               path="/admin/sla"
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentAccountabilityPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/sla-rules"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
                   <AdminSlaPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/ai-governance"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentAIGovernancePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/reports"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <GovernmentReportsPage />
                 </ProtectedRoute>
               }
             />
@@ -369,11 +433,12 @@ export function App() {
                 </ProtectedRoute>
               }
             />
+            {/* Legacy /government/* redirects preserved for backward compatibility */}
             <Route
               path="/government/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
-                  <GovernmentDashboardPage />
+                  <Navigate to="/admin" replace />
                 </ProtectedRoute>
               }
             />
@@ -381,7 +446,7 @@ export function App() {
               path="/government/wards"
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
-                  <GovernmentWardsPage />
+                  <Navigate to="/admin/wards" replace />
                 </ProtectedRoute>
               }
             />
@@ -389,7 +454,7 @@ export function App() {
               path="/government/coordination"
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
-                  <GovernmentCoordinationPage />
+                  <Navigate to="/admin/coordination" replace />
                 </ProtectedRoute>
               }
             />
@@ -397,7 +462,7 @@ export function App() {
               path="/government/workforce"
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
-                  <GovernmentWorkforcePage />
+                  <Navigate to="/admin/workforce" replace />
                 </ProtectedRoute>
               }
             />
@@ -405,7 +470,7 @@ export function App() {
               path="/government/accountability"
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
-                  <GovernmentAccountabilityPage />
+                  <Navigate to="/admin/sla" replace />
                 </ProtectedRoute>
               }
             />
@@ -413,7 +478,7 @@ export function App() {
               path="/government/ai-governance"
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
-                  <GovernmentAIGovernancePage />
+                  <Navigate to="/admin/ai-governance" replace />
                 </ProtectedRoute>
               }
             />
@@ -421,7 +486,7 @@ export function App() {
               path="/government/reports"
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
-                  <GovernmentReportsPage />
+                  <Navigate to="/admin/reports" replace />
                 </ProtectedRoute>
               }
             />
@@ -454,14 +519,6 @@ export function App() {
               element={
                 <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
                   <TrackReportPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <ProtectedRoute allowedRoles={['administrator']}>
-                  <AdminDashboardPage />
                 </ProtectedRoute>
               }
             />

@@ -178,10 +178,13 @@ def transition_issue_status(
         # Idempotent: avoid inserting duplicate timeline entries on double-clicks
         return issue
 
-    if target_status == IssueStatus.CLOSED.value and has_incomplete_coordinations(db, issue.id):
+    if (
+        target_status in {IssueStatus.RESOLVED.value, IssueStatus.CLOSED.value}
+        and has_incomplete_coordinations(db, issue.id)
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot close issue while supporting department coordination tasks remain incomplete.",
+            detail="Cannot resolve or close issue while supporting department coordination tasks remain incomplete.",
         )
 
     allowed = ALLOWED_TRANSITIONS.get(current_status, set())
@@ -210,10 +213,43 @@ def transition_issue_status(
             )
 
     issue.status = target_status
+    if target_status == IssueStatus.RESOLVED.value:
+        if issue.resolved_at is None:
+            issue.resolved_at = datetime.now(timezone.utc)
+        if not issue.resolution_verification_status:
+            issue.resolution_verification_status = "pending_citizen"
+
     if payload.severity is not None and actor.role == UserRole.ADMINISTRATOR.value:
         issue.severity = payload.severity.value
     if payload.resolution_deadline is not None and actor.role == UserRole.ADMINISTRATOR.value:
         issue.resolution_deadline = payload.resolution_deadline
+
+    # Keep active Assignment records synchronized with Issue status
+    from app.models.operations import Assignment, AssignmentStatus
+
+    if target_status in {IssueStatus.RESOLVED.value, IssueStatus.CLOSED.value}:
+        active_assignments = (
+            db.query(Assignment)
+            .filter(
+                Assignment.issue_id == issue.id,
+                Assignment.status.in_([AssignmentStatus.PENDING.value, AssignmentStatus.ACCEPTED.value]),
+            )
+            .all()
+        )
+        for asg in active_assignments:
+            asg.status = AssignmentStatus.COMPLETED.value
+    elif target_status == IssueStatus.VERIFIED.value:
+        active_assignments = (
+            db.query(Assignment)
+            .filter(
+                Assignment.issue_id == issue.id,
+                Assignment.status.in_([AssignmentStatus.PENDING.value, AssignmentStatus.ACCEPTED.value]),
+            )
+            .all()
+        )
+        for asg in active_assignments:
+            asg.status = AssignmentStatus.REJECTED.value
+        issue.assigned_worker_id = None
 
     history = IssueStatusHistory(
         issue_id=issue.id,

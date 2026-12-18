@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import require_roles
-from app.models.user import Profile, UserRole
+from app.models.user import Department, Profile, UserRole
 from app.schemas.user import AdminUserRoleUpdate, ProfileOut
 from app.services.email_service import send_email_notification
 from app.services.issue_service import create_notification, log_audit
@@ -40,27 +40,78 @@ def update_user_role(
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
 
-    user.role = payload.role.value
-    if payload.department_id is not None:
+    if user.id == current_user.id and (
+        payload.role != UserRole.ADMINISTRATOR or payload.is_active is False
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot demote or deactivate your own administrator account.",
+        )
+
+    was_active = user.is_active
+    old_role = user.role
+    old_dept = user.department_id
+
+    if "department_id" in payload.model_fields_set:
+        if payload.department_id is not None:
+            dept = db.query(Department).filter(Department.id == payload.department_id).first()
+            if dept is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Department not found.")
         user.department_id = payload.department_id
+
+    user.role = payload.role.value
     if payload.is_active is not None:
         user.is_active = payload.is_active
+
+    active_changed = user.is_active != was_active
+    if active_changed and user.is_active:
+        audit_action = "user.approved"
+    elif active_changed and not user.is_active:
+        audit_action = "user.deactivated"
+    elif user.department_id != old_dept and user.role == old_role:
+        audit_action = "user.department_allocated"
+    else:
+        audit_action = "user.role_updated"
 
     log_audit(
         db,
         current_user.id,
-        "user.role_updated",
+        audit_action,
         "profile",
         user.id,
-        {"role": user.role, "department_id": str(user.department_id) if user.department_id else None},
+        {
+            "role": user.role,
+            "is_active": user.is_active,
+            "department_id": str(user.department_id) if user.department_id else None,
+        },
     )
+
+    if active_changed:
+        create_notification(
+            db,
+            user.id,
+            "Account Approved" if user.is_active else "Account Deactivated",
+            (
+                "Your CivicFix account has been approved and activated by an administrator."
+                if user.is_active
+                else "Your CivicFix account has been deactivated by an administrator."
+            ),
+            "account_status",
+        )
+
     db.commit()
     db.refresh(user)
-    send_email_notification(
-        user.email,
-        "CivicFix: Account Suspended" if is_ban else "CivicFix: Account Reinstated",
-        f"Hello {user.full_name},\n\nYour CivicFix account status has been updated: {'Suspended' if is_ban else 'Reinstated'}.\nReason: {reason_text}",
-    )
+
+    if active_changed:
+        send_email_notification(
+            user.email,
+            "CivicFix: Account Approved" if user.is_active else "CivicFix: Account Deactivated",
+            (
+                f"Hello {user.full_name},\n\n"
+                f"Your CivicFix account has been {'approved and activated' if user.is_active else 'deactivated'} by an administrator."
+            ),
+        )
+
     return user
 
 

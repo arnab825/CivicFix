@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bot,
@@ -27,7 +27,28 @@ type TriageTab = 'all' | 'submitted' | 'verified' | 'active' | 'resolved';
 
 export function AdminDashboardPage() {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<TriageTab>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = (searchParams.get('tab') as TriageTab | null) ?? 'all';
+  const [tab, setTab] = useState<TriageTab>(
+    ['all', 'submitted', 'verified', 'active', 'resolved'].includes(initialTab) ? initialTab : 'all',
+  );
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab') as TriageTab | null;
+    if (paramTab && ['all', 'submitted', 'verified', 'active', 'resolved'].includes(paramTab)) {
+      setTab(paramTab);
+    }
+  }, [searchParams]);
+
+  const selectTab = (next: TriageTab) => {
+    setTab(next);
+    if (next === 'all') {
+      searchParams.delete('tab');
+      setSearchParams(searchParams, { replace: true });
+    } else {
+      setSearchParams({ tab: next }, { replace: true });
+    }
+  };
   const [search, setSearch] = useState('');
   const [severityFilter, setSeverityFilter] = useState<'all' | IssueSeverity>('all');
   const [pendingAction, setPendingAction] = useState<{ id: string; status: string } | null>(null);
@@ -198,7 +219,7 @@ export function AdminDashboardPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            to="/government/dashboard"
+            to="/admin"
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-3 py-1.5 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
           >
             <Landmark className="h-3.5 w-3.5 text-[#176B4D]" />
@@ -223,7 +244,7 @@ export function AdminDashboardPage() {
           icon={Clock}
           accent="amber"
           active={tab === 'submitted'}
-          onClick={() => setTab(tab === 'submitted' ? 'all' : 'submitted')}
+          onClick={() => selectTab(tab === 'submitted' ? 'all' : 'submitted')}
         />
         <StatCard
           title="Ready to Assign"
@@ -231,7 +252,7 @@ export function AdminDashboardPage() {
           icon={ShieldCheck}
           accent="blue"
           active={tab === 'verified'}
-          onClick={() => setTab(tab === 'verified' ? 'all' : 'verified')}
+          onClick={() => selectTab(tab === 'verified' ? 'all' : 'verified')}
         />
         <StatCard
           title="In Progress"
@@ -239,7 +260,7 @@ export function AdminDashboardPage() {
           icon={Wrench}
           accent="blue"
           active={tab === 'active'}
-          onClick={() => setTab(tab === 'active' ? 'all' : 'active')}
+          onClick={() => selectTab(tab === 'active' ? 'all' : 'active')}
         />
         <StatCard
           title="Resolved / Closed"
@@ -247,7 +268,7 @@ export function AdminDashboardPage() {
           icon={CheckCircle2}
           accent="green"
           active={tab === 'resolved'}
-          onClick={() => setTab(tab === 'resolved' ? 'all' : 'resolved')}
+          onClick={() => selectTab(tab === 'resolved' ? 'all' : 'resolved')}
         />
       </div>
 
@@ -281,7 +302,7 @@ export function AdminDashboardPage() {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setTab(t.id)}
+                  onClick={() => selectTab(t.id)}
                   className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                     tab === t.id ? 'bg-[#176B4D] text-white' : 'text-[#68766F] hover:text-[#17231E]'
                   }`}

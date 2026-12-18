@@ -5,6 +5,7 @@ import { Crosshair, ExternalLink, MapPin, Navigation, Route } from 'lucide-react
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type { Assignment, Issue } from '@/types';
+import type { WorkerCoordination } from './WorkerDashboardPage';
 import { MapPanel } from '@/components/map/MapPanel';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PriorityBadge } from '@/components/ui/PriorityBadge';
@@ -29,13 +30,45 @@ export function WorkerMapPage() {
   const [routeCoords, setRouteCoords] = useState<[number, number][]>([]);
   const [routeEta, setRouteEta] = useState<{ km: number; mins: number } | null>(null);
 
-  const { data: assignments = [], isLoading } = useQuery({
+  const { data: assignments = [], isLoading: loadingAssignments } = useQuery({
     queryKey: ['worker-assignments'],
     queryFn: async () => (await api.get<Assignment[]>('/assignments/me')).data,
   });
 
+  const { data: coordinations = [], isLoading: loadingCoords } = useQuery({
+    queryKey: ['worker-coordinations'],
+    queryFn: async () => (await api.get<WorkerCoordination[]>('/government/my-coordinations')).data,
+  });
+
+  const isLoading = loadingAssignments || loadingCoords;
+
   const active = useMemo(() => {
-    const list = assignments.filter((a) => a.status === 'pending' || a.status === 'accepted');
+    const primaryList = assignments
+      .filter((a) => a.status === 'pending' || a.status === 'accepted')
+      .map((a) => ({ id: a.id, issue: a.issue }));
+
+    const seenIssueIds = new Set(primaryList.map((p) => p.issue?.id).filter(Boolean));
+    const coordList = coordinations
+      .filter((c) => c.status !== 'completed' && c.latitude != null && c.longitude != null && !seenIssueIds.has(c.issue_id))
+      .map((c) => ({
+        id: c.id,
+        issue: {
+          id: c.issue_id,
+          report_code: c.report_code,
+          reporter_id: '',
+          title: c.issue_title,
+          description: c.task_description,
+          severity: c.issue_severity ?? 'medium',
+          status: (c.issue_status as Issue['status']) ?? 'assigned',
+          latitude: c.latitude!,
+          longitude: c.longitude!,
+          address: c.issue_address ?? undefined,
+          created_at: c.created_at,
+          updated_at: c.updated_at ?? c.created_at,
+        } as Issue,
+      }));
+
+    const list = [...primaryList, ...coordList];
     if (!myLoc) return list;
     return [...list].sort((a, b) => {
       if (!a.issue || !b.issue) return 0;
@@ -43,9 +76,17 @@ export function WorkerMapPage() {
       const db = haversineKm(myLoc[0], myLoc[1], b.issue.latitude, b.issue.longitude);
       return da - db;
     });
-  }, [assignments, myLoc]);
+  }, [assignments, coordinations, myLoc]);
 
-  const mappedIssues: Issue[] = active.map((a) => a.issue).filter((i): i is Issue => Boolean(i));
+  const mappedIssues: Issue[] = useMemo(
+    () => active.map((a) => a.issue).filter((i): i is Issue => Boolean(i)),
+    [active],
+  );
+
+  const focusedIssue = useMemo(
+    () => mappedIssues.find((i) => i.id === selectedId) ?? mappedIssues[0],
+    [mappedIssues, selectedId],
+  );
 
   const handleUseMyLocation = () => {
     if (!navigator.geolocation) {
@@ -66,16 +107,8 @@ export function WorkerMapPage() {
     );
   };
 
-  if (isLoading) return <LoadingSkeleton rows={5} />;
-
-  const focusedIssue = mappedIssues.find((i) => i.id === selectedId) ?? mappedIssues[0];
-
   useEffect(() => {
-    if (!myLoc || !focusedIssue) {
-      setRouteCoords([]);
-      setRouteEta(null);
-      return;
-    }
+    if (!myLoc || !focusedIssue) return;
     const fallback: [number, number][] = [
       myLoc,
       [focusedIssue.latitude, focusedIssue.longitude],
@@ -109,7 +142,9 @@ export function WorkerMapPage() {
     return () => {
       cancelled = true;
     };
-  }, [myLoc, focusedIssue?.id, focusedIssue?.latitude, focusedIssue?.longitude]);
+  }, [myLoc, focusedIssue]);
+
+  if (isLoading) return <LoadingSkeleton rows={5} />;
 
   // Build multi-stop Google Maps route URL when 2+ stops exist
   const multiStopRouteUrl = (() => {

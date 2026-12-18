@@ -19,8 +19,19 @@ def decode_supabase_jwt(token: str) -> dict[str, Any]:
     try:
         header = jwt.get_unverified_header(token)
         alg = header.get("alg", "HS256")
+        allowed_algs = {"HS256", "ES256", "RS256"}
+        if alg not in allowed_algs:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Unsupported token signing algorithm.",
+            )
 
-        if alg != "HS256" and settings.SUPABASE_URL:
+        if alg in {"ES256", "RS256"}:
+            if not settings.SUPABASE_URL:
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="SUPABASE_URL is required for asymmetric JWT verification.",
+                )
             jwks_url = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/.well-known/jwks.json"
             jwk_client = jwt.PyJWKClient(jwks_url)
             signing_key = jwk_client.get_signing_key_from_jwt(token)

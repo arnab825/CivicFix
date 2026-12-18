@@ -90,11 +90,11 @@ export function GovernmentAccountabilityPage() {
           </p>
         </div>
         <Link
-          to="/admin/sla"
+          to="/admin/sla-rules"
           className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
         >
           <Settings2 className="h-3.5 w-3.5 text-[#176B4D]" />
-          Manage SLA Policies
+          SLA Targets
         </Link>
       </div>
 

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  BarChart3,
   Bell,
   Bot,
+  Building2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -21,9 +21,11 @@ import {
   MapPin,
   Menu,
   Scale,
+  ScrollText,
   SearchCheck,
   Shield,
   User,
+  Users,
   Wrench,
   X,
 } from 'lucide-react';
@@ -41,11 +43,21 @@ interface NotificationItem {
   created_at: string;
 }
 
+type NavSection =
+  | 'Operations'
+  | 'Oversight'
+  | 'Overview'
+  | 'Issue Management'
+  | 'People & Resources'
+  | 'Governance'
+  | 'Configuration'
+  | 'Account';
+
 interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
-  section: 'Operations' | 'Oversight' | 'Account';
+  section: NavSection;
   badge?: number;
 }
 
@@ -106,24 +118,27 @@ export function AppLayout() {
     // Field Worker
     ...(isActive && profile?.role === 'field_worker'
       ? [
-          { to: '/worker', label: 'My Assignments', icon: Wrench, section: 'Operations' as const },
+          { to: '/worker', label: 'My Work', icon: Wrench, section: 'Operations' as const },
           { to: '/worker/map', label: 'Route & Site Map', icon: MapPin, section: 'Operations' as const },
           { to: '/worker/history', label: 'Completed History', icon: History, section: 'Operations' as const },
-          { to: '/analytics', label: 'Analytics', icon: BarChart3, section: 'Oversight' as const },
         ]
       : []),
 
-    // Administrator / Government
+    // Administrator (Consolidated Municipal Administration Portal)
     ...(isActive && profile?.role === 'administrator'
       ? [
-          { to: '/admin', label: 'Triage Queue', icon: Shield, section: 'Operations' as const },
-          { to: '/government/dashboard', label: 'Command Centre', icon: Landmark, section: 'Operations' as const },
-          { to: '/government/wards', label: 'Wards & Ops Map', icon: MapIcon, section: 'Operations' as const },
-          { to: '/government/coordination', label: 'Dept Coordination', icon: GitMerge, section: 'Operations' as const },
-          { to: '/government/workforce', label: 'Workforce & Users', icon: HardHat, section: 'Oversight' as const },
-          { to: '/government/accountability', label: 'SLA & Escalations', icon: Scale, section: 'Oversight' as const },
-          { to: '/government/ai-governance', label: 'AI Governance', icon: Bot, section: 'Oversight' as const },
-          { to: '/government/reports', label: 'Reports & Export', icon: FileBarChart, section: 'Oversight' as const },
+          { to: '/admin', label: 'Command Centre', icon: Landmark, section: 'Overview' as const },
+          { to: '/admin/triage', label: 'All Reports & Triage', icon: Shield, section: 'Issue Management' as const },
+          { to: '/admin/map', label: 'Operations Map', icon: MapIcon, section: 'Issue Management' as const },
+          { to: '/admin/coordination', label: 'Dept Coordination', icon: GitMerge, section: 'Issue Management' as const },
+          { to: '/admin/workforce', label: 'Workforce Management', icon: HardHat, section: 'People & Resources' as const },
+          { to: '/admin/users', label: 'User Management', icon: Users, section: 'People & Resources' as const },
+          { to: '/admin/sla', label: 'SLA & Escalations', icon: Scale, section: 'Governance' as const },
+          { to: '/admin/ai-governance', label: 'AI Governance', icon: Bot, section: 'Governance' as const },
+          { to: '/admin/reports', label: 'Reports & Analytics', icon: FileBarChart, section: 'Governance' as const },
+          { to: '/admin/audit-logs', label: 'Audit Logs', icon: ScrollText, section: 'Governance' as const },
+          { to: '/admin/departments', label: 'Departments & Categories', icon: Building2, section: 'Configuration' as const },
+          { to: '/admin/wards', label: 'Wards & Service Areas', icon: MapPin, section: 'Configuration' as const },
         ]
       : []),
 
@@ -136,7 +151,18 @@ export function AppLayout() {
       : []),
   ];
 
-  const sections = (['Operations', 'Oversight', 'Account'] as const)
+  const sectionOrder: NavSection[] = [
+    'Overview',
+    'Issue Management',
+    'People & Resources',
+    'Governance',
+    'Configuration',
+    'Operations',
+    'Oversight',
+    'Account',
+  ];
+
+  const sections = sectionOrder
     .map((sec) => ({
       title: sec,
       items: navItems.filter((item) => item.section === sec),
@@ -446,7 +472,7 @@ export function AppLayout() {
             )}
             {profile?.is_active && profile.role === 'administrator' && (
               <Link
-                to="/admin"
+                to="/admin/triage"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
               >
                 <Shield className="h-3.5 w-3.5 text-[#176B4D]" />

@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  GitMerge,
   MapPin,
   MessageSquare,
   Send,
@@ -34,6 +35,28 @@ export function AdminIssueDetailPage() {
   const { data: issue, isLoading, isError } = useQuery({
     queryKey: ['admin-issue-detail', id],
     queryFn: async () => (await api.get<IssueDetail>(`/issues/${id}`)).data,
+    enabled: Boolean(id),
+  });
+
+  const { data: coordInfo } = useQuery({
+    queryKey: ['issue-coordinations', id],
+    queryFn: async () =>
+      (
+        await api.get<{
+          ward_name: string | null;
+          primary_department_name?: string | null;
+          primary_worker_name?: string | null;
+          coordinations: {
+            id: string;
+            department_name: string;
+            role_type: string;
+            task_description: string;
+            status: string;
+            assigned_worker_name?: string | null;
+            deadline?: string | null;
+          }[];
+        }>(`/issues/${id}/coordinations`)
+      ).data,
     enabled: Boolean(id),
   });
 
@@ -73,7 +96,7 @@ export function AdminIssueDetailPage() {
       <div className="rounded-xl border border-[#E5EBE7] bg-white p-8 text-center">
         <h1 className="text-lg font-semibold text-[#17231E]">Issue not found</h1>
         <Link
-          to="/admin"
+          to="/admin/triage"
           className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -90,7 +113,7 @@ export function AdminIssueDetailPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          to="/admin"
+          to="/admin/triage"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-[#68766F] hover:text-[#176B4D]"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -219,6 +242,55 @@ export function AdminIssueDetailPage() {
           )}
         </div>
       </div>
+
+      {(coordInfo?.ward_name || coordInfo?.primary_department_name || (coordInfo?.coordinations.length ?? 0) > 0) && (
+        <div className="space-y-3 rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#17231E]">
+              <GitMerge className="h-4 w-4 text-[#176B4D]" />
+              <span>Department &amp; Coordination Overview</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {coordInfo?.ward_name && (
+                <span className="rounded-full bg-[#E8F1EC] px-2.5 py-0.5 font-medium text-[#176B4D]">
+                  Ward: {coordInfo.ward_name}
+                </span>
+              )}
+              <Link to="/admin/coordination" className="font-medium text-[#176B4D] hover:underline">
+                Manage Coordination
+              </Link>
+            </div>
+          </div>
+          {coordInfo?.primary_department_name && (
+            <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2 text-xs text-[#68766F]">
+              <span className="font-semibold text-[#17231E]">Primary Department:</span>{' '}
+              {coordInfo.primary_department_name}
+              {coordInfo.primary_worker_name && ` · Worker: ${coordInfo.primary_worker_name}`}
+            </div>
+          )}
+          {(coordInfo?.coordinations.length ?? 0) > 0 && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {coordInfo!.coordinations.map((c) => (
+                <div key={c.id} className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[#17231E]">
+                      {c.department_name} ({c.role_type})
+                    </span>
+                    <span className="rounded-full border border-[#E5EBE7] bg-white px-2 py-0.5 text-[11px] font-medium capitalize text-[#176B4D]">
+                      {c.status.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[#68766F]">{c.task_description}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-[#68766F]">
+                    {c.assigned_worker_name && <span>Worker: {c.assigned_worker_name}</span>}
+                    {c.deadline && <span>Due: {new Date(c.deadline).toLocaleDateString()}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Map & Timeline */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
