@@ -68,6 +68,24 @@ CivicFix supports citizen civic issue reporting in **English (`en`)**, **Bengali
    ```
 4. `IssueClassificationService` automatically loads `models/civicfix-classifier` (`provider="hf_local_finetuned"`).
 
+### Fine-Tuning Evaluation Results (`IndicBERTv2`)
+- **Dataset**: `backend/app/tests/nlp_eval_dataset.json` (15-sample benchmark) and `backend/app/tests/nlp_train_dataset.json` (128 balanced samples across all 8 categories in EN, BN, HI, Banglish, and Hinglish).
+- **12-Epoch Stratified Evaluation**: `eval_accuracy = 0.8846 (88.46%)`, `eval_macro_f1 = 0.8708`.
+
+---
+
+## AI Provider Matrix: Hugging Face vs. Gemini vs. Deterministic Fallbacks
+
+| CivicFix Use Case | Hugging Face Role | Gemini Role (Optional) | Offline / Fallback Role |
+| :--- | :--- | :--- | :--- |
+| **Language Detection** (`en`, `bn`, `hi`, Banglish/Hinglish) | Optional `xlm-roberta-base-language-detection` (remote API) | — | Unicode script blocks (`bn`, `hi`) + `char_wb` 2–4 gram `MultinomialNB` |
+| **Translation (`bn`/`hi` → `en`)** | `Helsinki-NLP/opus-mt-bn-en`, `Helsinki-NLP/opus-mt-hi-en` | Fallback translation (`GEMINI_MODEL`) | Civic-domain bilingual glossary fallback |
+| **Multilingual Issue Classification** | Fine-tuned `models/civicfix-classifier` (`IndicBERTv2`, `88.46%` eval acc) or `mDeBERTa-v3-base-mnli-xnli` | Fallback slug classification | Multilingual keyword + char-ngram Naive Bayes |
+| **Cross-Language Duplicate Detection** | `paraphrase-multilingual-MiniLM-L12-v2` (384-dim embeddings) | — | Concept-anchored 384-dim hash projection + Haversine geo-box |
+| **Spam & Abuse Screening** | Optional `mDeBERTa-v3-base-mnli-xnli` zero-shot NLI | — | XSS/HTML, URL, gibberish, 24h repeat, EN/BN/HI threat regex |
+| **Multilingual Chatbot (`/ml/chat`)** | `paraphrase-multilingual-MiniLM-L12-v2` semantic intent matching | Grounded conversational replies (`GEMINI_API_KEY`) | Localized EN/BN/HI replies + verified DB status cards |
+| **Admin Triage & Draft Polish** | — | `/ml/draft-text`, `/ml/recommend-assignment`, `/ml/auto-triage` | Rule-based department/priority & template formatter |
+
 ---
 
 ## Commands Reference (`.md`)

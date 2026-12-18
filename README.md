@@ -3,11 +3,12 @@
 CivicFix is a full-stack civic technology platform enabling citizens to report public infrastructure issues, administrators to triage and assign work, and field workers to resolve and document repairs.
 
 > For full software engineering diagrams (architecture, auth sequence, issue lifecycle, ERD) and a detailed security breakdown, see [ARCHITECTURE_AND_SECURITY.md](ARCHITECTURE_AND_SECURITY.md).
+> For the Multilingual NLP, Hugging Face, Gemini, and Chatbot guide, see [docs/MULTILINGUAL_NLP.md](docs/MULTILINGUAL_NLP.md).
 
 ## Tech Stack
 
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, TanStack Query, Zustand, Leaflet + OpenStreetMap, Recharts, Supabase Auth
-- **Backend**: Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, PyJWT, Scikit-learn (optional AI/ML)
+- **Backend**: Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, PyJWT, Hugging Face (`transformers`, `sentence-transformers`, `torch`), Scikit-learn, Gemini (optional)
 - **Infrastructure**: Supabase (PostgreSQL, Auth, Google OAuth, Storage, Realtime), Vercel (Frontend), Render (Backend), Docker, GitHub Actions
 
 ## Local Development
@@ -65,6 +66,7 @@ App URL: `http://localhost:5173`
 - **Field Worker Portal**: Side-by-side assignment queue and live site map, per-task status transitions, completion evidence upload, and interdepartmental coordination tasks.
 - **Administrator & Command Centre**: Unified **Triage Queue** (`/admin`) and **Command Centre** (`/government/dashboard`) with search, severity filtering, clickable KPI filters, AI auto-triage & dispatch recommendations, and per-row action states.
 - **Profile & Security**: 2-column profile management across all portals (Cloudinary avatar upload, E.164 phone validation, direct password update or 6-digit email OTP recovery, and session status).
+- **Multilingual AI, Hugging Face & Gemini**: Supports **English**, **Bengali**, and **Hindi** (plus Banglish/Hinglish) using local Hugging Face models (`IndicBERTv2` classifier, `paraphrase-multilingual-MiniLM-L12-v2` semantic embeddings, `OPUS-MT` translation), optional Gemini (`draft-text`, `recommend-assignment`, conversational chatbot), spam/abuse screening, and deterministic fallbacks. See [docs/MULTILINGUAL_NLP.md](docs/MULTILINGUAL_NLP.md).
 
 ## Testing
 
