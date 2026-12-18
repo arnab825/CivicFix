@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import get_current_user, require_roles
+from app.core.security import get_current_user, get_optional_user, require_roles
 from app.models.government import AIDecisionLog, HumanDecisionStatus
 from app.models.issue import Issue, IssueCategory, IssueSeverity, IssueStatus, IssueStatusHistory
 from app.models.operations import Assignment, AssignmentStatus, AuditLog
@@ -22,6 +22,7 @@ from app.models.user import Department, Profile, UserRole
 from app.services.email_service import send_email_notification
 from app.services.issue_service import create_notification, log_audit
 from app.services.nlp import ModerationReviewService, analyze_issue_text, duplicate_service, model_registry
+from app.services.nlp.chatbot_service import ChatRequest, ChatResponse, CivicChatbotService
 from app.services.nlp.moderation_service import ModerationScreeningResult
 from app.services.nlp.schemas import NLPAnalysisResult
 
@@ -115,6 +116,16 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dl = math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+@router.post("/chat", response_model=ChatResponse)
+def civic_chatbot(
+    payload: ChatRequest,
+    current_user: Profile | None = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+) -> ChatResponse:
+    """Multilingual civic assistant supporting EN/BN/HI with strict ownership checks."""
+    return CivicChatbotService().respond(db=db, payload=payload, current_user=current_user)
 
 
 @router.get("/nlp-health")

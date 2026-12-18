@@ -1,0 +1,133 @@
+import os
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+os.environ.setdefault("DATABASE_URL", "sqlite:///./test_civicfix.db")
+os.environ.setdefault("SUPABASE_JWT_SECRET", "test-jwt-secret-key-for-pytest-only")
+
+from app.core.database import Base, SessionLocal, engine
+from app.main import app
+from app.models.issue import Issue, IssueCategory
+from app.models.user import Profile
+from app.tests.test_api import CITIZEN_TOKEN, make_token
+from app.utils.seed import seed_database
+
+client = TestClient(app)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def setup_chat_db():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        seed_database(db)
+    yield
+    Base.metadata.drop_all(bind=engine)
+
+
+def test_chatbot_multilingual_conversations_and_fallback():
+    with patch("app.services.nlp.chatbot_service.CivicChatbotService._generate_llm_reply", return_value=None):
+        # English
+        en_res = client.post(
+            "/api/v1/ml/chat",
+            json={"message": "How do I report a pothole?", "preferred_language": "auto"},
+        )
+        assert en_res.status_code == 200
+        assert en_res.json()["detected_language"] == "en"
+        assert en_res.json()["intent"] == "how_to_report"
+        assert any(lnk["path"] == "/report" for lnk in en_res.json()["links"])
+
+        # Bengali
+        bn_res = client.post(
+            "/api/v1/ml/chat",
+            json={"message": "কীভাবে রাস্তার গর্ত রিপোর্ট করব?", "preferred_language": "auto"},
+        )
+        assert bn_res.status_code == 200
+        assert bn_res.json()["detected_language"] == "bn"
+        assert "Report Issue" in bn_res.json()["reply"]
+
+        # Hindi
+        hi_res = client.post(
+            "/api/v1/ml/chat",
+            json={"message": "CivicFix में कौन-कौन सी श्रेणियां हैं?", "preferred_language": "auto"},
+        )
+        assert hi_res.status_code == 200
+        assert hi_res.json()["detected_language"] == "hi"
+        assert hi_res.json()["intent"] == "categories"
+
+        # Mixed-language (Hinglish)
+        mix_res = client.post(
+            "/api/v1/ml/chat",
+            json={"message": "sadak par bada gaddha hai kaise report kare?", "preferred_language": "auto"},
+        )
+        assert mix_res.status_code == 200
+        assert mix_res.json()["is_code_switched"] is True
+
+
+def test_chatbot_report_status_ownership_and_followup():
+    with SessionLocal() as db:
+        citizen = db.query(Profile).filter(Profile.email == "citizen@civicfix.demo").first()
+        cat = db.query(IssueCategory).first()
+        assert citizen and cat
+        issue = Issue(
+            report_code="CF-2026-CHAT01",
+            title="Streetlight out near park",
+            description="Lamp post is completely dark",
+            category_id=cat.id,
+            severity="high",
+            status="in_progress",
+            latitude=22.57,
+            longitude=88.43,
+            reporter_id=citizen.id,
+        )
+        db.add(issue)
+        db.commit()
+
+    with patch("app.services.nlp.chatbot_service.CivicChatbotService._generate_llm_reply", return_value=None):
+        # 1. Unauthenticated caller cannot retrieve report status
+        unauth = client.post(
+            "/api/v1/ml/chat",
+            json={"message": "What is the status of CF-2026-CHAT01?"},
+        )
+        assert unauth.status_code == 200
+        assert unauth.json()["verified_reports"] == []
+        assert any(lnk["path"] == "/login" for lnk in unauth.json()["links"])
+
+        # 2. Another citizen cannot access citizen@civicfix.demo's report
+        other_token = make_token("77777777-7777-7777-7777-777777777777", "stranger@civicfix.demo")
+        other_res = client.post(
+            "/api/v1/ml/chat",
+            headers={"Authorization": f"Bearer {other_token}"},
+            json={"message": "Check status of CF-2026-CHAT01"},
+        )
+        assert other_res.status_code == 200
+        assert other_res.json()["verified_reports"] == []
+
+        # 3. Owner retrieves verified report snapshot
+        owner_res = client.post(
+            "/api/v1/ml/chat",
+            headers={"Authorization": f"Bearer {CITIZEN_TOKEN}"},
+            json={"message": "Check status of CF-2026-CHAT01"},
+        )
+        assert owner_res.status_code == 200
+        reports = owner_res.json()["verified_reports"]
+        assert len(reports) == 1
+        assert reports[0]["report_code"] == "CF-2026-CHAT01"
+        assert reports[0]["status"] == "in_progress"
+
+        # 4. Follow-up question preserves context
+        followup = client.post(
+            "/api/v1/ml/chat",
+            headers={"Authorization": f"Bearer {CITIZEN_TOKEN}"},
+            json={
+                "message": "Any update?",
+                "history": [
+                    {"role": "user", "content": "Check status of CF-2026-CHAT01"},
+                    {"role": "assistant", "content": owner_res.json()["reply"]},
+                ],
+            },
+        )
+        assert followup.status_code == 200
+        assert followup.json()["intent"] == "check_status"

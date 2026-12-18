@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
+import { CivicChatbotWidget } from '@/components/chat/CivicChatbotWidget';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import {
   deleteCookie,
@@ -580,6 +581,7 @@ export function App() {
             />
           </Route>
         </Routes>
+        <CivicChatbotWidget />
       </BrowserRouter>
     </QueryClientProvider>
   );

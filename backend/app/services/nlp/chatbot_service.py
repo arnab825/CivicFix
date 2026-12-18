@@ -1,0 +1,351 @@
+import json
+import logging
+import re
+from typing import Literal
+
+import httpx
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.config import get_settings
+from app.models.issue import Issue, IssueCategory
+from app.models.user import Profile
+from app.services.nlp.language_detection_service import LanguageDetectionService
+
+logger = logging.getLogger("civicfix.nlp.chatbot")
+
+_REPORT_CODE_RE = re.compile(r"\bCF-\d{4}-[A-Z0-9]{4,8}\b", re.IGNORECASE)
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=2000)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=2000)
+    preferred_language: Literal["auto", "en", "bn", "hi"] = "auto"
+    history: list[ChatTurn] = Field(default_factory=list, max_length=12)
+
+
+class ChatActionLink(BaseModel):
+    label: str
+    path: str
+
+
+class VerifiedReportSnapshot(BaseModel):
+    report_code: str
+    title: str
+    status: str
+    severity: str
+    category_name: str | None = None
+    updated_at: str
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    detected_language: str
+    language_name: str
+    is_code_switched: bool = False
+    intent: str
+    provider: str
+    links: list[ChatActionLink] = Field(default_factory=list)
+    verified_reports: list[VerifiedReportSnapshot] = Field(default_factory=list)
+    disclaimer: str
+
+
+_DISCLAIMERS = {
+    "en": "AI-generated civic guidance. Report statuses shown in cards are verified from CivicFix records.",
+    "bn": "এটি AI-ভিত্তিক সহায়তা। রিপোর্ট কার্ডে দেখানো স্ট্যাটাস CivicFix ডেটাবেস থেকে যাচাইকৃত।",
+    "hi": "यह AI-आधारित सहायता है। रिपोर्ट कार्ड में दिखाया गया स्टेटस CivicFix रिकॉर्ड से सत्यापित है।",
+}
+
+_FALLBACK_REPLIES: dict[str, dict[str, str]] = {
+    "en": {
+        "how_to_report": (
+            "To report a civic issue on CivicFix: 1) Open Report Issue, 2) Enter a clear title and description "
+            "(in English, Bengali, or Hindi) and pick a category, 3) Pin the exact location on the map, and "
+            "4) Attach optional photos and submit."
+        ),
+        "categories": "CivicFix currently supports these active issue categories: {categories}.",
+        "check_status_unauth": (
+            "Please sign in first so I can securely look up your submitted reports. "
+            "You can also track a report using the Track Report page."
+        ),
+        "check_status_found": "I found {count} verified report(s) belonging to your account:",
+        "check_status_none": (
+            "I could not find any matching report belonging to your account. "
+            "For privacy, I can only access reports that you submitted."
+        ),
+        "general": (
+            "I can help you report civic issues, explain CivicFix categories, guide you through map pinning, "
+            "or check the verified status of your own submitted reports."
+        ),
+    },
+    "bn": {
+        "how_to_report": (
+            "CivicFix-এ সমস্যা জানাতে: ১) Report Issue পেজে যান, ২) বাংলা, ইংরেজি বা হিন্দিতে শিরোনাম ও বিবরণ লিখুন "
+            "এবং বিভাগ নির্বাচন করুন, ৩) ম্যাপে সঠিক স্থান পিন করুন, এবং ৪) প্রয়োজনে ছবি যুক্ত করে সাবমিট করুন।"
+        ),
+        "categories": "CivicFix-এ বর্তমানে এই বিভাগগুলো রয়েছে: {categories}।",
+        "check_status_unauth": (
+            "আপনার রিপোর্টের স্ট্যাটাস দেখতে অনুগ্রহ করে আগে সাইন ইন করুন। নিরাপত্তার জন্য লগইন ছাড়া রিপোর্ট দেখা যায় না।"
+        ),
+        "check_status_found": "আপনার অ্যাকাউন্টের {count}টি যাচাইকৃত রিপোর্ট পাওয়া গেছে:",
+        "check_status_none": (
+            "আপনার অ্যাকাউন্টে এই কোড বা বিবরণের কোনো রিপোর্ট পাওয়া যায়নি। গোপনীয়তার কারণে কেবল আপনার নিজের রিপোর্টই দেখা যায়।"
+        ),
+        "general": (
+            "আমি আপনাকে নতুন নাগরিক সমস্যা রিপোর্ট করতে, বিভাগ বুঝতে, ম্যাপে অবস্থান নির্বাচন করতে এবং আপনার নিজের রিপোর্টের স্ট্যাটাস জানতে সাহায্য করতে পারি।"
+        ),
+    },
+    "hi": {
+        "how_to_report": (
+            "CivicFix पर समस्या दर्ज करने के लिए: 1) Report Issue पेज खोलें, 2) हिंदी, अंग्रेजी या बंगाली में शीर्षक और विवरण लिखें "
+            "तथा श्रेणी चुनें, 3) मानचित्र पर सटीक स्थान पिन करें, और 4) फोटो जोड़कर सबमिट करें।"
+        ),
+        "categories": "CivicFix में वर्तमान में ये श्रेणियां उपलब्ध हैं: {categories}।",
+        "check_status_unauth": (
+            "अपनी रिपोर्ट का स्टेटस देखने के लिए कृपया पहले साइन इन करें। सुरक्षा के लिए केवल लॉग-इन उपयोगकर्ता ही अपनी रिपोर्ट देख सकते हैं।"
+        ),
+        "check_status_found": "आपके खाते की {count} सत्यापित रिपोर्ट मिलीं:",
+        "check_status_none": (
+            "आपके खाते में इस कोड से जुड़ी कोई रिपोर्ट नहीं मिली। गोपनीयता के कारण मैं केवल आपकी अपनी रिपोर्ट ही देख सकता हूँ।"
+        ),
+        "general": (
+            "मैं आपको नागरिक समस्या की रिपोर्ट दर्ज करने, श्रेणियां समझने, लोकेशन पिन करने और आपकी अपनी रिपोर्ट का सत्यापित स्टेटस देखने में मदद कर सकता हूँ।"
+        ),
+    },
+}
+
+
+class CivicChatbotService:
+    """Multilingual CivicFix citizen assistant with strict backend ownership checks."""
+
+    def __init__(self, lang_service: LanguageDetectionService | None = None) -> None:
+        self.lang_service = lang_service or LanguageDetectionService()
+
+    def respond(
+        self,
+        db: Session,
+        payload: ChatRequest,
+        current_user: Profile | None,
+    ) -> ChatResponse:
+        lang_res = self.lang_service.detect(
+            payload.message,
+            preferred_language=payload.preferred_language,
+        )
+        lang = lang_res.detected_language if lang_res.detected_language in {"en", "bn", "hi"} else "en"
+
+        intent = self._detect_intent(payload.message, payload.history)
+        links: list[ChatActionLink] = []
+        verified_reports: list[VerifiedReportSnapshot] = []
+        factual_context = ""
+
+        if intent == "check_status":
+            if current_user is None:
+                reply = _FALLBACK_REPLIES[lang]["check_status_unauth"]
+                links = [ChatActionLink(label="Sign In", path="/login")]
+                return ChatResponse(
+                    reply=reply,
+                    detected_language=lang,
+                    language_name=lang_res.language_name,
+                    is_code_switched=lang_res.is_code_switched,
+                    intent=intent,
+                    provider="deterministic_auth_guard",
+                    links=links,
+                    verified_reports=[],
+                    disclaimer=_DISCLAIMERS[lang],
+                )
+
+            code_match = _REPORT_CODE_RE.search(payload.message)
+            q = (
+                db.query(Issue)
+                .options(joinedload(Issue.category))
+                .filter(Issue.reporter_id == current_user.id)
+            )
+            if code_match:
+                q = q.filter(Issue.report_code == code_match.group(0).upper())
+            own_issues = q.order_by(Issue.created_at.desc()).limit(3).all()
+
+            verified_reports = [
+                VerifiedReportSnapshot(
+                    report_code=i.report_code,
+                    title=i.title,
+                    status=i.status,
+                    severity=i.severity,
+                    category_name=i.category.name if i.category else None,
+                    updated_at=i.updated_at.isoformat(),
+                )
+                for i in own_issues
+            ]
+            links = [
+                ChatActionLink(label="Track My Reports", path="/track"),
+                ChatActionLink(label="Citizen Dashboard", path="/dashboard"),
+            ]
+            if not verified_reports:
+                reply = _FALLBACK_REPLIES[lang]["check_status_none"]
+                return ChatResponse(
+                    reply=reply,
+                    detected_language=lang,
+                    language_name=lang_res.language_name,
+                    is_code_switched=lang_res.is_code_switched,
+                    intent=intent,
+                    provider="deterministic_db",
+                    links=links,
+                    verified_reports=[],
+                    disclaimer=_DISCLAIMERS[lang],
+                )
+            factual_context = json.dumps([r.model_dump() for r in verified_reports])
+
+        elif intent == "how_to_report":
+            links = [
+                ChatActionLink(label="Report an Issue", path="/report"),
+                ChatActionLink(label="Explore Map", path="/explore"),
+            ]
+        elif intent == "categories":
+            cats = [
+                c.name
+                for c in db.query(IssueCategory).filter(IssueCategory.is_active.is_(True)).all()
+            ]
+            factual_context = ", ".join(cats)
+            links = [ChatActionLink(label="Report an Issue", path="/report")]
+        else:
+            links = [
+                ChatActionLink(label="Report an Issue", path="/report"),
+                ChatActionLink(label="Track Reports", path="/track"),
+                ChatActionLink(label="Explore Issues", path="/explore"),
+            ]
+
+        # Try Gemini conversational synthesis when configured (grounded in factual_context only)
+        llm_reply = self._generate_llm_reply(
+            message=payload.message,
+            history=payload.history,
+            target_lang=lang,
+            intent=intent,
+            factual_context=factual_context,
+        )
+        if llm_reply:
+            return ChatResponse(
+                reply=llm_reply,
+                detected_language=lang,
+                language_name=lang_res.language_name,
+                is_code_switched=lang_res.is_code_switched,
+                intent=intent,
+                provider="gemini_multilingual",
+                links=links,
+                verified_reports=verified_reports,
+                disclaimer=_DISCLAIMERS[lang],
+            )
+
+        # Deterministic multilingual fallback
+        if intent == "check_status":
+            reply = _FALLBACK_REPLIES[lang]["check_status_found"].format(count=len(verified_reports))
+        elif intent == "categories":
+            reply = _FALLBACK_REPLIES[lang]["categories"].format(
+                categories=factual_context or "Road Damage, Garbage, Streetlight, Water Leakage, Drainage"
+            )
+        elif intent == "how_to_report":
+            reply = _FALLBACK_REPLIES[lang]["how_to_report"]
+        else:
+            reply = _FALLBACK_REPLIES[lang]["general"]
+
+        return ChatResponse(
+            reply=reply,
+            detected_language=lang,
+            language_name=lang_res.language_name,
+            is_code_switched=lang_res.is_code_switched,
+            intent=intent,
+            provider="deterministic_fallback",
+            links=links,
+            verified_reports=verified_reports,
+            disclaimer=_DISCLAIMERS[lang],
+        )
+
+    @staticmethod
+    def _detect_intent(message: str, history: list[ChatTurn]) -> str:
+        text = message.lower()
+        if _REPORT_CODE_RE.search(message) or any(
+            k in text
+            for k in (
+                "status", "track", "my report", "my issue", "update", "progress",
+                "স্ট্যাটাস", "রিপোর্ট", "অবস্থা", "খবর",
+                "स्टेटस", "स्थिति", "मेरी रिपोर्ट", "कहां तक",
+            )
+        ):
+            # Distinguish "how to report" vs "status of my report"
+            if any(
+                k in text
+                for k in (
+                    "how to report", "how do i report", "how can i report", "submit",
+                    "কীভাবে", "कैसे",
+                )
+            ):
+                return "how_to_report"
+            return "check_status"
+
+        if any(
+            k in text
+            for k in (
+                "how to report", "how do i report", "how can i report", "submit",
+                "file a complaint", "pin location", "upload photo",
+                "কীভাবে", "জানাতে", "সাবমিট", "রিপোর্ট করব",
+                "कैसे", "दर्ज", "शिकायत", "सबमिट",
+            )
+        ):
+            return "how_to_report"
+
+        if any(
+            k in text
+            for k in (
+                "category", "categories", "types of issue", "what can i report",
+                "বিভাগ", "ধরন", "ক্যাটাগরি",
+                "श्रेणी", "श्रेणियां", "किस तरह",
+            )
+        ):
+            return "categories"
+
+        # Follow-up context inheritance
+        if history and len(text.split()) <= 5:
+            last_user = next((h.content.lower() for h in reversed(history) if h.role == "user"), "")
+            if "status" in last_user or "cf-" in last_user:
+                return "check_status"
+
+        return "general"
+
+    @staticmethod
+    def _generate_llm_reply(
+        message: str,
+        history: list[ChatTurn],
+        target_lang: str,
+        intent: str,
+        factual_context: str,
+    ) -> str | None:
+        settings = get_settings()
+        if not settings.GEMINI_API_KEY or settings.GEMINI_API_KEY.startswith("your-"):
+            return None
+
+        lang_label = {"en": "English", "bn": "Bengali", "hi": "Hindi"}.get(target_lang, "English")
+        recent_history = "\n".join(f"{t.role}: {t.content}" for t in history[-4:])
+        prompt = (
+            f"You are CivicFix's helpful citizen assistant. Respond concisely in {lang_label}.\n"
+            f"Rules: Never invent report statuses or IDs. You cannot modify issues or admin records. "
+            f"Only state report facts present in VERIFIED_DATA.\n"
+            f"Intent: {intent}\n"
+            f"VERIFIED_DATA: {factual_context or 'None'}\n"
+            f"Recent conversation:\n{recent_history}\n"
+            f"Citizen message: {message[:800]}"
+        )
+        try:
+            resp = httpx.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent",
+                params={"key": settings.GEMINI_API_KEY},
+                json={"contents": [{"parts": [{"text": prompt}]}]},
+                timeout=settings.HF_TIMEOUT_SECONDS,
+            )
+            if resp.status_code == 200:
+                text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+                return text or None
+        except Exception as exc:
+            logger.debug("Chatbot Gemini call failed, using deterministic fallback: %s", exc)
+        return None
