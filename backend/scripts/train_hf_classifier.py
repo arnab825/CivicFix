@@ -72,7 +72,7 @@ def main() -> None:
     labels = [LABEL2ID[r["expected_category"]] for r in records]
 
     train_texts, val_texts, train_labels, val_labels = train_test_split(
-        texts, labels, test_size=0.2, random_state=42
+        texts, labels, test_size=0.2, random_state=42, stratify=labels
     )
 
     tokenizer = AutoTokenizer.from_pretrained(args.base_model)
@@ -90,12 +90,15 @@ def main() -> None:
         output_dir=args.output_dir,
         eval_strategy="epoch",
         save_strategy="epoch",
-        learning_rate=2e-5,
+        save_total_limit=1,
+        learning_rate=5e-5,
+        weight_decay=0.01,
         per_device_train_batch_size=args.batch_size,
         per_device_eval_batch_size=args.batch_size,
         num_train_epochs=args.epochs,
         load_best_model_at_end=True,
-        logging_steps=5,
+        metric_for_best_model="eval_accuracy",
+        logging_steps=10,
         report_to="none",
     )
 

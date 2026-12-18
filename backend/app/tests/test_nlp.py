@@ -85,6 +85,8 @@ def test_multilingual_classification_and_eval_metrics():
         patch("app.services.nlp.model_registry.model_registry.is_hf_api_configured", return_value=False),
         patch("app.services.nlp.classification_service.IssueClassificationService._classify_via_gemini", return_value=None),
     ):
+        # Warm up any local model weights once before measuring per-request latency
+        cls_svc.classify("Warmup road pothole check")
         for item in samples:
             t0 = time.perf_counter()
             lang_res = lang_svc.detect(item["text"])
