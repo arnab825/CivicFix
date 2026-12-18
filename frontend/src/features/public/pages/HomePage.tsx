@@ -542,41 +542,44 @@ export function HomePage() {
             View full impact &rarr;
           </Link>
         </div>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-          <div className="rounded-2xl border border-[#E4EAE5] border-t-2 border-t-[#176B4D] bg-white p-6 shadow-2xs">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+          <div className="rounded-2xl border border-[#E4EAE5] border-t-2 border-t-[#176B4D] bg-white p-4 shadow-2xs sm:p-6">
             <div className="text-xs font-medium text-[#66736C]">Reports Submitted</div>
-            <div className="mt-2 text-3xl font-bold tabular-nums text-[#17231E]">
+            <div className="mt-1.5 text-2xl font-bold tabular-nums text-[#17231E] sm:mt-2 sm:text-3xl">
               {summary?.total_issues ?? '—'}
             </div>
             <div className="mt-1 text-[11px] text-[#66736C]">Total logged issues</div>
           </div>
-          <div className="rounded-2xl border border-[#E4EAE5] border-t-2 border-t-[#2E8B68] bg-white p-6 shadow-2xs">
+          <div className="rounded-2xl border border-[#E4EAE5] border-t-2 border-t-[#2E8B68] bg-white p-4 shadow-2xs sm:p-6">
             <div className="text-xs font-medium text-[#66736C]">Issues Resolved</div>
-            <div className="mt-2 text-3xl font-bold tabular-nums text-[#176B4D]">
+            <div className="mt-1.5 text-2xl font-bold tabular-nums text-[#176B4D] sm:mt-2 sm:text-3xl">
               {summary?.resolved_issues ?? '—'}
             </div>
             <div className="mt-1 text-[11px] text-[#66736C]">Verified completions</div>
           </div>
-          <div className="rounded-2xl border border-[#E4EAE5] border-t-2 border-t-[#3977C5] bg-white p-6 shadow-2xs">
+          <div className="rounded-2xl border border-[#E4EAE5] border-t-2 border-t-[#3977C5] bg-white p-4 shadow-2xs sm:p-6">
             <div className="text-xs font-medium text-[#66736C]">Active Reports</div>
-            <div className="mt-2 text-3xl font-bold tabular-nums text-[#3977C5]">
+            <div className="mt-1.5 text-2xl font-bold tabular-nums text-[#3977C5] sm:mt-2 sm:text-3xl">
               {summary ? summary.pending_issues + summary.in_progress_issues : '—'}
             </div>
             <div className="mt-1 text-[11px] text-[#66736C]">In review or progress</div>
           </div>
-          <div className="rounded-2xl border border-[#E4EAE5] border-t-2 border-t-[#17231E] bg-white p-6 shadow-2xs">
+          <div className="rounded-2xl border border-[#E4EAE5] border-t-2 border-t-[#17231E] bg-white p-4 shadow-2xs sm:p-6">
             <div className="text-xs font-medium text-[#66736C]">Departments</div>
-            <div className="mt-2 text-3xl font-bold tabular-nums text-[#17231E]">
+            <div className="mt-1.5 text-2xl font-bold tabular-nums text-[#17231E] sm:mt-2 sm:text-3xl">
               {trends?.by_department.length ?? '—'}
             </div>
             <div className="mt-1 text-[11px] text-[#66736C]">Participating teams</div>
           </div>
-          <div className="col-span-2 rounded-2xl border border-[#E4EAE5] border-t-2 border-t-[#D99A27] bg-white p-6 shadow-2xs lg:col-span-1">
-            <div className="text-xs font-medium text-[#66736C]">Avg Resolution</div>
-            <div className="mt-2 text-3xl font-bold tabular-nums text-[#17231E]">
+          <div className="col-span-2 flex items-center justify-between rounded-2xl border border-[#E4EAE5] border-t-2 border-t-[#D99A27] bg-white p-4 shadow-2xs sm:p-6 lg:col-span-1 lg:block">
+            <div>
+              <div className="text-xs font-medium text-[#66736C]">Avg Resolution</div>
+              <div className="mt-0.5 text-[11px] text-[#66736C] lg:hidden">From report to fix</div>
+            </div>
+            <div className="text-2xl font-bold tabular-nums text-[#17231E] lg:mt-2 lg:text-3xl">
               {summary?.avg_resolution_hours ? `${summary.avg_resolution_hours}h` : 'N/A'}
             </div>
-            <div className="mt-1 text-[11px] text-[#66736C]">From report to fix</div>
+            <div className="mt-1 hidden text-[11px] text-[#66736C] lg:block">From report to fix</div>
           </div>
         </div>
       </section>
