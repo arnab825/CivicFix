@@ -4,7 +4,7 @@ import gradio as gr
 from transformers import pipeline
 
 MODEL_PATH = os.getenv("CIVICFIX_MODEL_PATH", "./civicfix-classifier")
-if not Path(MODEL_PATH).exists():
+if MODEL_PATH.startswith(".") and not Path(MODEL_PATH).exists():
     MODEL_PATH = os.getenv("HF_FALLBACK_MODEL", "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli")
 
 classifier = pipeline("text-classification", model=MODEL_PATH, top_k=None)
