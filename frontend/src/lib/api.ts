@@ -25,7 +25,11 @@ api.interceptors.response.use(
     const method = (error?.config?.method || 'GET').toUpperCase();
     const url = error?.config?.url || '';
     const detail = error?.response?.data?.detail || error?.message || 'Request failed';
-    devLog(status >= 500 || status === 0 ? 'error' : 'warn', `api:${status} ${method} ${url}`, String(detail));
+    // Avoid spamming terminal logs during the brief window while the local backend boots
+    const isInitialBootNetworkError = status === 0 && typeof performance !== 'undefined' && performance.now() < 6000;
+    if (!isInitialBootNetworkError) {
+      devLog(status >= 500 || status === 0 ? 'error' : 'warn', `api:${status} ${method} ${url}`, String(detail));
+    }
     return Promise.reject(error);
   },
 );
