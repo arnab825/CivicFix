@@ -15,19 +15,68 @@ CivicFix uses a **three-tier split deployment architecture** designed to run com
 
 ---
 
-## 2. Architecture Diagram
+## 2. Deployment Architecture Model
 
 ```mermaid
-flowchart LR
-    U["Citizen / Worker / Admin Browser"] --> V["Vercel (React 19 + Vite SPA)"]
-    V -->|"REST API (VITE_API_URL)"| R["Render Free (FastAPI, 512 MB RAM)"]
-    V -->|"Auth / Realtime"| SB["Supabase (PostgreSQL + Auth + Storage)"]
-    V -->|"Image Uploads"| CL["Cloudinary"]
-    R -->|"SQLAlchemy / Psycopg"| SB
-    R -->|"STARTTLS (port 587)"| GM["Gmail SMTP"]
-    R -->|"Gradio HTTP API (/gradio_api/call/classify)"| HS["HF Gradio Space (civicfix-classifier)"]
-    HS -->|"Downloads weights at startup"| HM["HF Model Hub (arnab825/civicfix-classifier)"]
-    R -->|"Fallback if Space unavailable"| FB["HF Inference API / Gemini / Local Char-NB"]
+flowchart TB
+    subgraph Client["Client Tier"]
+        U["Citizen / Field Worker / Admin Browser"]
+    end
+
+    subgraph Vercel["Frontend Hosting (Vercel)"]
+        V["React 19 + Vite SPA (frontend/dist)<br/>SPA Rewrite: frontend/vercel.json"]
+    end
+
+    subgraph Render["Backend Hosting (Render Free · 512 MB RAM · Python 3.12.10)"]
+        R["FastAPI + Uvicorn (civicfix-5xse.onrender.com)<br/>Deps: backend/requirements-render.txt (No PyTorch)"]
+        FB["In-Process Fallback<br/>Multilingual Keywords + Char-NB"]
+    end
+
+    subgraph HuggingFace["ML Hosting (Hugging Face Free Tier)"]
+        HS["HF Gradio Space (arnab825-civicfix-classifier.hf.space)<br/>ZeroGPU · hf-space/app.py"]
+        HM["HF Model Hub (arnab825/civicfix-classifier)<br/>Fine-tuned IndicBERTv2 (1.11 GB)"]
+    end
+
+    subgraph Managed["Managed Data & External Services"]
+        SB["Supabase<br/>PostgreSQL (IPv4 Session Pooler :5432) + Auth + Storage"]
+        CL["Cloudinary<br/>Issue Evidence Image CDN"]
+        GM["Gmail SMTP<br/>STARTTLS :587 (skips *.demo / *.test)"]
+        GEM["Gemini / HF Inference API<br/>Secondary AI Fallback"]
+    end
+
+    U -->|"HTTPS"| V
+    V -->|"REST API (/api/v1)"| R
+    V -->|"Auth / Realtime"| SB
+    V -->|"Direct Image Upload"| CL
+    R -->|"SQLAlchemy + psycopg (IPv4)"| SB
+    R -->|"Notifications & Contact Us"| GM
+    R -->|"POST /gradio_api/call/classify"| HS
+    HS -->|"Loads weights at startup"| HM
+    R -->|"If Space times out"| GEM
+    R -->|"If APIs unavailable"| FB
+```
+
+### Request & AI Classification Flow
+
+```mermaid
+sequenceDiagram
+    participant B as Browser (Vercel SPA)
+    participant API as FastAPI (Render 512 MB)
+    participant HF as HF Gradio Space (ZeroGPU)
+    participant DB as Supabase Postgres (IPv4 Pooler)
+
+    B->>API: POST /api/v1/ml/classify (EN / BN / HI)
+    API->>HF: POST /gradio_api/call/classify
+    alt HF Space Ready
+        HF-->>API: { label, score, candidates }
+    else Timeout / Sleeping
+        API->>API: Fallback (HF API -> Gemini -> Char-NB)
+    end
+    API-->>B: Predicted Category + Confidence
+    B->>API: POST /api/v1/issues
+    API->>DB: Save Issue (IPv4 Session Pooler :5432)
+    DB-->>API: Saved Issue Record
+    API-->>B: 201 Created
 ```
 
 ---
@@ -37,6 +86,7 @@ flowchart LR
 | Component | File | Purpose |
 |---|---|---|
 | **Vercel SPA Routing** | `frontend/vercel.json` | Rewrites all routes (`/(.*)`) to `/index.html` for React Router. |
+| **Render Python Pin** | `backend/.python-version` | Pins Python `3.12.10` so Render uses prebuilt wheels (`pydantic-core`, `scikit-learn`, `psycopg`) instead of Python 3.14 source builds. |
 | **Render Dependencies** | `backend/requirements-render.txt` | Mirrors `requirements.txt` without `transformers` and `sentence-transformers` so Render stays under 512 MB RAM. |
 | **Backend Config** | `backend/app/core/config.py` | Defines `HF_GRADIO_CLASSIFIER_URL` and `HF_MODE`. |
 | **Remote Classifier Client** | `backend/app/services/nlp/classification_service.py` | `_classify_via_gradio_space()` calls `<HF_GRADIO_CLASSIFIER_URL>/gradio_api/call/classify` before falling back to HF Inference API, Gemini, or keyword/Naive Bayes. |
