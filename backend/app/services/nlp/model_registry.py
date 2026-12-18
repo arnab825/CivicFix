@@ -25,6 +25,8 @@ class HFModelRegistry:
         if time.monotonic() < self._api_cooldown_until:
             return False
         settings = get_settings()
+        if settings.HF_MODE == "local":
+            return False
         token = (settings.HF_API_TOKEN or "").strip()
         return bool(token and not token.startswith("your-"))
 

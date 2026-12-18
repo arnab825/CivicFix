@@ -288,9 +288,9 @@ class CivicChatbotService:
             k in text
             for k in (
                 "how to report", "how do i report", "how can i report", "submit",
-                "file a complaint", "pin location", "upload photo",
-                "কীভাবে", "জানাতে", "সাবমিট", "রিপোর্ট করব",
-                "कैसे", "दर्ज", "शिकायत", "सबमिट",
+                "file a complaint", "pin location", "upload photo", "what is needed", "required to report",
+                "কীভাবে", "জানাতে", "সাবমিট", "রিপোর্ট করব", "ki ki lagbe", "ki ki laagbe", "ki lagbe",
+                "कैसे", "दर्ज", "शिकायत", "सबमिट", "kya chahiye",
             )
         ):
             return "how_to_report"

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, MessageSquare, RotateCcw, Send, ShieldCheck, User, X } from 'lucide-react';
+import { Bot, ChevronDown, Globe, MessageSquare, RotateCcw, Send, ShieldCheck, User, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 
@@ -68,12 +68,24 @@ const WELCOME_MESSAGE: ChatMessage = {
 export function CivicChatbotWidget() {
   const { profile } = useAuthStore();
   const [open, setOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [language, setLanguage] = useState<ChatLang>('auto');
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -162,24 +174,62 @@ export function CivicChatbotWidget() {
                 <p className="text-[10px] text-white/80">English · বাংলা · हिन्दी</p>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              <select
-                aria-label="Chatbot language"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as ChatLang)}
-                className="rounded-md bg-white px-2 py-1 text-[11px] font-medium text-[#17231E] focus:outline-none"
-              >
-                <option value="auto">Auto</option>
-                <option value="en">English</option>
-                <option value="bn">বাংলা</option>
-                <option value="hi">हिन्दी</option>
-              </select>
+            <div className="flex shrink-0 items-center gap-1">
+              <div className="relative" ref={langMenuRef}>
+                <button
+                  type="button"
+                  aria-label="Chatbot language"
+                  aria-expanded={langMenuOpen}
+                  onClick={() => setLangMenuOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/25 bg-white/15 px-2 py-1 text-[11px] font-medium text-white transition-colors hover:bg-white/25"
+                >
+                  <Globe className="h-3 w-3 shrink-0" />
+                  <span>
+                    {language === 'auto'
+                      ? 'Auto'
+                      : language === 'en'
+                        ? 'EN'
+                        : language === 'bn'
+                          ? 'বাংলা'
+                          : 'हिन्दी'}
+                  </span>
+                  <ChevronDown className="h-3 w-3 shrink-0 opacity-80" />
+                </button>
+                {langMenuOpen && (
+                  <div className="absolute right-0 z-20 mt-1.5 w-36 overflow-hidden rounded-xl border border-[#E5EBE7] bg-white py-1 text-xs text-[#17231E] shadow-lg">
+                    {(
+                      [
+                        { id: 'auto', label: 'Auto-detect' },
+                        { id: 'en', label: 'English' },
+                        { id: 'bn', label: 'বাংলা (Bengali)' },
+                        { id: 'hi', label: 'हिन्दी (Hindi)' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setLanguage(opt.id);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] transition-colors ${
+                          language === opt.id
+                            ? 'bg-[#E8F1EC] font-semibold text-[#176B4D]'
+                            : 'hover:bg-[#F8FAF9]'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={handleReset}
                 title="Reset conversation"
                 aria-label="Reset conversation"
-                className="rounded-md p-1.5 text-white/90 hover:bg-white/15 hover:text-white"
+                className="rounded-lg p-1.5 text-white/90 hover:bg-white/15 hover:text-white"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
@@ -187,7 +237,7 @@ export function CivicChatbotWidget() {
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close assistant"
-                className="rounded-md p-1.5 text-white/90 hover:bg-white/15 hover:text-white"
+                className="rounded-lg p-1.5 text-white/90 hover:bg-white/15 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>

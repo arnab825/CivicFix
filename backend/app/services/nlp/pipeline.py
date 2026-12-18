@@ -128,6 +128,12 @@ def enrich_issue_nlp_sync(db: Session, issue_id: UUID) -> None:
             issue.moderation_model_version = mod_res.model_version
 
         db.commit()
+        print(
+            f"  \033[35m[AI Enrich]\033[0m {issue.report_code} lang={issue.detected_language} "
+            f"cat={issue.predicted_category_slug}({issue.classification_confidence}) "
+            f"mod={issue.moderation_status} status={issue.nlp_status}",
+            flush=True,
+        )
     except Exception as exc:
         logger.warning("Background NLP enrichment failed for issue %s: %s", issue_id, exc)
         db.rollback()

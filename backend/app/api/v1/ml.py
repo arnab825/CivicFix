@@ -126,8 +126,11 @@ def civic_chatbot(
 ) -> ChatResponse:
     """Multilingual civic assistant supporting EN/BN/HI with strict ownership checks."""
     res = CivicChatbotService().respond(db=db, payload=payload, current_user=current_user)
+    preview = res.reply.replace("\n", " ")[:120]
     print(
-        f"  [NLP Chat] lang={res.detected_language} intent={res.intent} provider={res.provider} reports={len(res.verified_reports)}",
+        f"  \033[35m[AI Chat]\033[0m lang={res.detected_language} intent={res.intent} "
+        f"provider={res.provider} reports={len(res.verified_reports)}\n"
+        f"            reply=\"{preview}{'...' if len(res.reply) > 120 else ''}\"",
         flush=True,
     )
     return res
@@ -145,7 +148,12 @@ def screen_moderation(
     _admin: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
 ) -> ModerationScreeningResult:
     """Screen text for spam, malicious links, gibberish, or abusive language (Admin preview)."""
-    return ModerationReviewService().screen_issue(title="", description=payload.text)
+    res = ModerationReviewService().screen_issue(title="", description=payload.text)
+    print(
+        f"  \033[35m[AI Moderation]\033[0m status={res.moderation_status} conf={res.confidence} flags={res.flags}",
+        flush=True,
+    )
+    return res
 
 
 @router.post("/analyze", response_model=NLPAnalysisResult)
@@ -180,7 +188,7 @@ def classify_issue(
         preferred_language=payload.preferred_language,
         valid_slugs=valid_slugs or None,
     )
-    return ClassifyResponse(
+    res = ClassifyResponse(
         predicted_slug=analysis.classification.predicted_slug,
         confidence=analysis.classification.confidence,
         detected_language=analysis.language.detected_language,
@@ -194,6 +202,12 @@ def classify_issue(
         model_id=analysis.classification.model_id,
         fallback_used=analysis.classification.fallback_used,
     )
+    print(
+        f"  \033[35m[AI Classify]\033[0m lang={res.detected_language} category={res.predicted_slug} "
+        f"conf={res.confidence} model={res.model_id}",
+        flush=True,
+    )
+    return res
 
 
 @router.post("/duplicates", response_model=list[DuplicateCandidate])
@@ -207,6 +221,11 @@ def detect_duplicates(
         latitude=payload.latitude,
         longitude=payload.longitude,
         category_slug=payload.category_slug,
+    )
+    top_info = f" top={matches[0].report_code}({round(matches[0].similarity_score * 100)}%)" if matches else ""
+    print(
+        f"  \033[35m[AI Duplicates]\033[0m matches={len(matches)}{top_info}",
+        flush=True,
     )
     return [
         DuplicateCandidate(
