@@ -98,17 +98,65 @@ sequenceDiagram
 
 ## 4. Platform Setup
 
-### A. Hugging Face Model Hub + Gradio Space (ML Layer)
+### A. Hugging Face Model Hub + Gradio Space (Step-by-Step ML Setup)
 
-1. **Model Repository (`arnab825/civicfix-classifier`):**
-   - Stores `config.json`, `model.safetensors`, `tokenizer.json`, `tokenizer_config.json`, and `training_args.bin` (excluding `checkpoint-*` folders).
-2. **Gradio Space (`arnab825/civicfix-classifier`):**
-   - **SDK:** Gradio (Blank)
-   - **Hardware:** ZeroGPU (Free) or CPU Basic (Free)
-   - **Files:** `hf-space/app.py`, `hf-space/requirements.txt`
-   - **Space Variable:**
-     - `CIVICFIX_MODEL_PATH=arnab825/civicfix-classifier`
-   - **Live API Base URL:** `https://arnab825-civicfix-classifier.hf.space`
+Because Hugging Face **Spaces** limit Git repo storage to **1 GB** and our fine-tuned `IndicBERTv2` weights (`model.safetensors`) are **1.06 GB** (~1.11 GB total), we separate **model weight storage** (HF Model Hub) from **model serving** (HF Gradio Space):
+
+#### Step 1: Create a Hugging Face Write Access Token
+1. Go to **Hugging Face → Settings → Access Tokens** (`https://huggingface.co/settings/tokens`).
+2. Click **+ Create new token**, select **Write**, give it a name (e.g. `civicfix-deploy`), and copy the `hf_...` token.
+3. *(Security)* Never commit this token to Git. Revoke/delete temporary deploy tokens after setup if needed.
+
+#### Step 2: Upload the Fine-Tuned Model to a HF Model Repository (No 1 GB Cap)
+1. Go to `https://huggingface.co/new` and create a **Public Model** repository (e.g. `arnab825/civicfix-classifier`).
+2. From `backend/`, upload only the final inference weights (excluding `checkpoint-*` folders, which contain ~2 GB of optimizer/scheduler state not needed for inference):
+   ```powershell
+   cd D:\CivicFix\backend
+   $env:HF_TOKEN="<your_hf_write_token>"
+   .\.venv\Scripts\python -c "from huggingface_hub import HfApi; HfApi().upload_folder(folder_path='models/civicfix-classifier', repo_id='arnab825/civicfix-classifier', repo_type='model', ignore_patterns=['checkpoint-*'])"
+   ```
+3. Verify on the Model repo page under **Files and versions** that these 5 files are present:
+   - `config.json`, `model.safetensors`, `tokenizer.json`, `tokenizer_config.json`, `training_args.bin`.
+
+#### Step 3: Create the Hugging Face Gradio Space
+1. Go to `https://huggingface.co/new-space`:
+   - **Space name:** `civicfix-classifier`
+   - **Space SDK:** **Gradio** → **Blank** *(Docker SDK is paid; Gradio SDK is free)*
+   - **Space hardware:** **ZeroGPU (Free)** or **CPU Basic (Free)**
+   - **Storage Bucket:** **OFF**
+   - **Visibility:** **Public** *(so Render can call the Gradio API without auth)*
+2. Click **Create Space**.
+
+#### Step 4: Push `hf-space/` Code to the Space
+1. Clone the newly created Space repo and copy **only** `app.py` and `requirements.txt` (keep Hugging Face's generated `README.md` with `sdk: gradio`):
+   ```powershell
+   cd D:\
+   git clone https://huggingface.co/spaces/<your-hf-username>/civicfix-classifier
+   cd civicfix-classifier
+   Copy-Item D:\CivicFix\hf-space\app.py .
+   Copy-Item D:\CivicFix\hf-space\requirements.txt .
+   git add app.py requirements.txt
+   git commit -m "Deploy CivicFix Gradio classifier"
+   git push
+   ```
+   *(When prompted for a password, use your HF `Write` token.)*
+2. **Important for ZeroGPU:** `hf-space/requirements.txt` includes `spaces` and `hf-space/app.py` decorates `classify_issue` with `@spaces.GPU`. Without `@spaces.GPU`, ZeroGPU Spaces fail startup with `No @spaces.GPU function detected during startup`.
+
+#### Step 5: Point the Space to Your Model Repo
+1. Open **Space → Settings → Variables and secrets** (`https://huggingface.co/spaces/<your-hf-username>/civicfix-classifier/settings`).
+2. Under **Variables**, click **New variable**:
+   - **Name:** `CIVICFIX_MODEL_PATH`
+   - **Value:** `arnab825/civicfix-classifier`
+3. Click **Restart space** and open the **App** tab until the status badge shows **Running** (`Running on ZERO`).
+
+#### Step 6: Verify the Gradio HTTP API & Connect to Render
+1. Test the live endpoint from `backend/`:
+   ```powershell
+   .\.venv\Scripts\python -c "from app.services.nlp.classification_service import IssueClassificationService, CATEGORY_SLUG_LABELS; print(IssueClassificationService._classify_via_gradio_space('Deep pothole on main road', set(CATEGORY_SLUG_LABELS.keys()), 'https://<your-hf-username>-civicfix-classifier.hf.space', 20.0))"
+   ```
+2. Set in **Render → Environment**:
+   - `HF_MODE=inference_api`
+   - `HF_GRADIO_CLASSIFIER_URL=https://<your-hf-username>-civicfix-classifier.hf.space`
 
 ---
 
@@ -128,7 +176,7 @@ DEBUG=false
 API_V1_PREFIX=/api/v1
 CORS_ORIGINS=https://<your-vercel-app>.vercel.app
 
-DATABASE_URL=postgresql+psycopg://postgres:<password>@db.<project>.supabase.co:5432/postgres
+DATABASE_URL=postgresql+psycopg://postgres.<project>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
 SUPABASE_URL=https://<project>.supabase.co
 SUPABASE_ANON_KEY=<supabase-anon-key>
 SUPABASE_SERVICE_ROLE_KEY=<supabase-service-role-key>
