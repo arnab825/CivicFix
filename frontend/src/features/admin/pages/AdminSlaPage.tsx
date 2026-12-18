@@ -16,12 +16,31 @@ const SLA_TARGET_HOURS: Record<string, number> = {
 };
 
 export function AdminSlaPage() {
-  const { data: issues = [], isLoading } = useQuery({
+  const {
+    data: issues = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['admin-issues'],
     queryFn: async () => (await api.get<Issue[]>('/issues')).data,
   });
 
   if (isLoading) return <LoadingSkeleton rows={5} />;
+  if (isError) {
+    return (
+      <div className="rounded-xl border border-red-200 bg-red-50/70 p-6 text-center">
+        <p className="text-sm font-medium text-[#D94B4B]">Unable to load SLA watchlist.</p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="mt-3 rounded-lg bg-[#176B4D] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#2E8B68]"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   const now = Date.now();
   const openIssues = issues.filter(

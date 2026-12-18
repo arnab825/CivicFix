@@ -88,15 +88,16 @@ def update_user_role(
 
     if active_changed:
         create_notification(
-            db,
-            user.id,
-            "Account Approved" if user.is_active else "Account Deactivated",
-            (
+            db=db,
+            user_id=user.id,
+            issue_id=None,
+            notif_type="account_status",
+            title="Account Approved" if user.is_active else "Account Deactivated",
+            message=(
                 "Your CivicFix account has been approved and activated by an administrator."
                 if user.is_active
                 else "Your CivicFix account has been deactivated by an administrator."
             ),
-            "account_status",
         )
 
     db.commit()

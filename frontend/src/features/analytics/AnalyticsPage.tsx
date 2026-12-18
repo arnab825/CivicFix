@@ -609,7 +609,7 @@ export function AnalyticsPage() {
 
           {/* 5b. AI Predictive Insights & Model Training */}
           {aiInsights && (
-            <div className="rounded-xl border border-[#176B4D]/25 bg-gradient-to-br from-[#E8F1EC]/60 via-white to-white p-5 shadow-2xs space-y-4">
+            <div className="rounded-xl border border-[#176B4D]/25 bg-[#E8F1EC]/40 p-5 shadow-2xs space-y-4">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-[#176B4D]" />

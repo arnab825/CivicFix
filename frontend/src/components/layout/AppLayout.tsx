@@ -393,6 +393,7 @@ export function AppLayout() {
                   onClick={() => setNotifOpen((prev) => !prev)}
                   className="relative rounded-lg p-1.5 text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]"
                   aria-label="Notifications"
+                  aria-expanded={notifOpen}
                 >
                   <Bell className="h-4 w-4" />
                   {unreadCount > 0 && (
@@ -403,7 +404,7 @@ export function AppLayout() {
                 </button>
 
                 {notifOpen && (
-                  <div className="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-lg">
+                  <div className="absolute right-0 z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-lg">
                     <div className="flex items-center justify-between border-b border-[#E5EBE7] px-3.5 py-2">
                       <span className="text-xs font-semibold text-[#17231E]">
                         Notifications ({unreadCount} unread)
