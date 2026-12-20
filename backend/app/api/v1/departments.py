@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import require_roles
+from app.models.government import DepartmentRoutingRule, Ward
 from app.models.issue import IssueCategory
 from app.models.user import Department, Profile, UserRole
 from app.schemas.common import (
@@ -14,9 +15,92 @@ from app.schemas.common import (
     DepartmentCreate,
     DepartmentOut,
     DepartmentUpdate,
+    PublicDepartmentOut,
 )
 
 router = APIRouter(tags=["Departments & Categories"])
+
+
+_DEFAULT_DEPT_CATEGORY_HINTS: dict[str, tuple[str, ...]] = {
+    "road-damage": ("road", "public works", "highway", "transport"),
+    "garbage-and-waste": ("sanitation", "waste", "garbage", "solid"),
+    "streetlight-problems": ("light", "electric", "power", "energy"),
+    "water-leakage": ("water", "supply", "plumb"),
+    "drainage-problems": ("drain", "sewer", "storm", "water"),
+    "public-infrastructure": ("public", "park", "infra", "building"),
+    "sanitation": ("sanitation", "hygiene", "health", "waste"),
+}
+
+
+@router.get("/departments/public", response_model=list[PublicDepartmentOut])
+def list_public_departments(db: Session = Depends(get_db)) -> list[PublicDepartmentOut]:
+    """Return privacy-safe public department directory with categories and ward coverage."""
+    depts = db.query(Department).order_by(Department.name).all()
+    categories = db.query(IssueCategory).filter(IssueCategory.is_active.is_(True)).all()
+    cat_by_id = {c.id: c for c in categories}
+    rules = (
+        db.query(DepartmentRoutingRule)
+        .filter(DepartmentRoutingRule.is_active.is_(True))
+        .all()
+    )
+    wards = db.query(Ward).filter(Ward.is_active.is_(True)).all()
+    ward_by_id = {w.id: w.name for w in wards}
+
+    out: list[PublicDepartmentOut] = []
+    for dept in depts:
+        matched_cats: dict[str, dict[str, str]] = {}
+        ward_names: set[str] = set()
+        for rule in rules:
+            is_primary = rule.primary_department_id == dept.id
+            is_supporting = str(dept.id) in (rule.supporting_department_ids or [])
+            if is_primary or is_supporting:
+                cat = cat_by_id.get(rule.category_id)
+                if cat is not None:
+                    matched_cats[str(cat.id)] = {
+                        "id": str(cat.id),
+                        "name": cat.name,
+                        "slug": cat.slug,
+                    }
+                if rule.ward_id and rule.ward_id in ward_by_id:
+                    ward_names.add(ward_by_id[rule.ward_id])
+
+        # Fallback category hints from department name/description when no explicit routing rules exist yet
+        if not matched_cats:
+            dept_blob = f"{dept.name} {dept.description or ''}".lower()
+            for cat in categories:
+                hints = _DEFAULT_DEPT_CATEGORY_HINTS.get(cat.slug, ())
+                if any(h in dept_blob for h in hints):
+                    matched_cats[str(cat.id)] = {
+                        "id": str(cat.id),
+                        "name": cat.name,
+                        "slug": cat.slug,
+                    }
+
+        responsibilities = list(dept.responsibilities or [])
+        if not responsibilities and dept.description:
+            responsibilities = [
+                seg.strip() for seg in dept.description.split(".") if seg.strip()
+            ][:3]
+
+        coverage = sorted(ward_names)
+        if not coverage and wards:
+            coverage = [dept.coverage_notes] if dept.coverage_notes else ["All configured municipal wards"]
+        elif dept.coverage_notes and dept.coverage_notes not in coverage:
+            coverage.append(dept.coverage_notes)
+
+        out.append(
+            PublicDepartmentOut(
+                id=dept.id,
+                name=dept.name,
+                description=dept.description,
+                responsibilities=responsibilities,
+                supported_categories=list(matched_cats.values()),
+                ward_coverage=coverage,
+                coverage_notes=dept.coverage_notes,
+                is_active=dept.is_active,
+            )
+        )
+    return out
 
 
 @router.get("/departments", response_model=list[DepartmentOut])

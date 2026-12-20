@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Integer,
     JSON,
     String,
     Text,
@@ -204,3 +205,51 @@ class AIDecisionLog(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class DepartmentRoutingRule(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Deterministic routing rule mapping issue category & optional ward to primary/supporting departments."""
+
+    __tablename__ = "department_routing_rules"
+
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    category_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("issue_categories.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    ward_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("wards.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    primary_department_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("departments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    supporting_department_ids: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    keywords: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    priority: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+
+
+class IssueRoutingHistory(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Structured audit trail of department routing and manual reassignments for an issue."""
+
+    __tablename__ = "issue_routing_history"
+
+    issue_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("issues.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    from_department_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("departments.id", ondelete="SET NULL"), nullable=True
+    )
+    to_department_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("departments.id", ondelete="SET NULL"), nullable=True
+    )
+    routing_mode: Mapped[str] = mapped_column(String(32), default="auto_rule", nullable=False)
+    rule_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("department_routing_rules.id", ondelete="SET NULL"), nullable=True
+    )
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)

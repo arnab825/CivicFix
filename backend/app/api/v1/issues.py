@@ -11,10 +11,10 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import get_current_user, get_optional_user
+from app.core.security import get_current_user, get_optional_user, require_roles
 from app.models.issue import ImageType, Issue, IssueComment, IssueImage, IssueStatus
 from app.models.operations import Feedback
-from app.models.user import Profile, UserRole
+from app.models.user import Department, Profile, UserRole
 from app.schemas.issue import (
     FeedbackCreate,
     FeedbackOut,
@@ -685,3 +685,83 @@ def review_issue_moderation(
         action=payload.action,
         notes=payload.notes,
     )
+
+
+class IssueRerouteRequest(BaseModel):
+    department_id: UUID
+    reason: str = Field(..., min_length=3, max_length=500)
+    supporting_department_ids: list[UUID] = Field(default_factory=list)
+
+
+@router.post("/{issue_id}/reroute", response_model=IssueOut)
+def reroute_issue_department(
+    issue_id: UUID,
+    payload: IssueRerouteRequest,
+    current_user: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+) -> Issue:
+    """Reassign an issue to a responsible department, record routing history, and request supporting departments."""
+    issue = db.query(Issue).filter(Issue.id == issue_id).first()
+    if issue is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found.")
+
+    from app.services.routing_service import RoutingService
+
+    try:
+        RoutingService.reroute_issue(
+            db=db,
+            issue=issue,
+            to_department_id=payload.department_id,
+            actor=current_user,
+            reason=payload.reason,
+            supporting_department_ids=payload.supporting_department_ids,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+    db.commit()
+    db.refresh(issue)
+    return issue
+
+
+@router.get("/{issue_id}/routing-history")
+def get_issue_routing_history(
+    issue_id: UUID,
+    current_user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return structured department routing and reassignment history for an authorized user."""
+    issue = db.query(Issue).filter(Issue.id == issue_id).first()
+    if issue is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found.")
+
+    if (
+        current_user.role != UserRole.ADMINISTRATOR.value
+        and issue.reporter_id != current_user.id
+        and issue.assigned_worker_id != current_user.id
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to view routing history.")
+
+    from app.models.government import IssueRoutingHistory
+
+    rows = (
+        db.query(IssueRoutingHistory)
+        .filter(IssueRoutingHistory.issue_id == issue.id)
+        .order_by(IssueRoutingHistory.created_at.asc())
+        .all()
+    )
+    depts = {d.id: d.name for d in db.query(Department).all()}
+    return [
+        {
+            "id": str(r.id),
+            "from_department_id": str(r.from_department_id) if r.from_department_id else None,
+            "from_department_name": depts.get(r.from_department_id) if r.from_department_id else None,
+            "to_department_id": str(r.to_department_id) if r.to_department_id else None,
+            "to_department_name": depts.get(r.to_department_id) if r.to_department_id else None,
+            "routing_mode": r.routing_mode,
+            "reason": r.reason,
+            "confidence": r.confidence,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]

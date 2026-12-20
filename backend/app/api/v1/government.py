@@ -15,6 +15,7 @@ from app.models.government import (
     CoordinationRoleType,
     CoordinationStatus,
     DepartmentCoordination,
+    DepartmentRoutingRule,
     Escalation,
     EscalationLevel,
     EscalationStatus,
@@ -22,10 +23,11 @@ from app.models.government import (
     Organization,
     Ward,
 )
-from app.models.issue import Issue, IssueSeverity, IssueStatus, IssueStatusHistory
+from app.models.issue import Issue, IssueCategory, IssueSeverity, IssueStatus, IssueStatusHistory
 from app.models.operations import Assignment, AssignmentStatus, AuditLog
 from app.models.user import Department, Profile, UserRole
 from app.services.issue_service import create_notification, log_audit
+from app.services.routing_service import SLAService
 
 router = APIRouter(prefix="/government", tags=["Government Command Centre"])
 
@@ -1260,3 +1262,148 @@ def update_my_coordination(
     db.commit()
     db.refresh(coord)
     return coord
+
+
+class RoutingRuleCreateRequest(BaseModel):
+    category_id: UUID
+    primary_department_id: UUID
+    ward_id: UUID | None = None
+    supporting_department_ids: list[UUID] = Field(default_factory=list)
+    keywords: list[str] = Field(default_factory=list)
+    priority: int = Field(default=10, ge=1, le=1000)
+    is_active: bool = True
+
+
+class RoutingRuleUpdateRequest(BaseModel):
+    primary_department_id: UUID | None = None
+    ward_id: UUID | None = None
+    supporting_department_ids: list[UUID] | None = None
+    keywords: list[str] | None = None
+    priority: int | None = Field(default=None, ge=1, le=1000)
+    is_active: bool | None = None
+
+
+@router.get("/routing-rules")
+def list_routing_rules(
+    _admin: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+):
+    rules = (
+        db.query(DepartmentRoutingRule)
+        .order_by(DepartmentRoutingRule.priority.asc(), DepartmentRoutingRule.created_at.asc())
+        .all()
+    )
+    cats = {c.id: c.name for c in db.query(IssueCategory).all()}
+    depts = {d.id: d.name for d in db.query(Department).all()}
+    wards = {w.id: w.name for w in db.query(Ward).all()}
+    return [
+        {
+            "id": str(r.id),
+            "category_id": str(r.category_id),
+            "category_name": cats.get(r.category_id, "Unknown"),
+            "ward_id": str(r.ward_id) if r.ward_id else None,
+            "ward_name": wards.get(r.ward_id) if r.ward_id else "All Wards",
+            "primary_department_id": str(r.primary_department_id),
+            "primary_department_name": depts.get(r.primary_department_id, "Unknown"),
+            "supporting_department_ids": list(r.supporting_department_ids or []),
+            "supporting_department_names": [
+                depts[UUID(sid)]
+                for sid in (r.supporting_department_ids or [])
+                if UUID(sid) in depts
+            ],
+            "keywords": list(r.keywords or []),
+            "priority": r.priority,
+            "is_active": r.is_active,
+        }
+        for r in rules
+    ]
+
+
+@router.post("/routing-rules", status_code=status.HTTP_201_CREATED)
+def create_routing_rule(
+    payload: RoutingRuleCreateRequest,
+    current_user: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+):
+    cat = db.query(IssueCategory).filter(IssueCategory.id == payload.category_id).first()
+    if cat is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found.")
+    dept = db.query(Department).filter(Department.id == payload.primary_department_id).first()
+    if dept is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Primary department not found.")
+    if payload.ward_id is not None:
+        ward = db.query(Ward).filter(Ward.id == payload.ward_id).first()
+        if ward is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ward not found.")
+
+    rule = DepartmentRoutingRule(
+        organization_id=current_user.organization_id,
+        category_id=payload.category_id,
+        ward_id=payload.ward_id,
+        primary_department_id=payload.primary_department_id,
+        supporting_department_ids=[str(sid) for sid in payload.supporting_department_ids if sid != payload.primary_department_id],
+        keywords=[k.strip().lower() for k in payload.keywords if k.strip()],
+        priority=payload.priority,
+        is_active=payload.is_active,
+    )
+    db.add(rule)
+    log_audit(
+        db,
+        current_user.id,
+        "routing_rule.created",
+        "department_routing_rule",
+        None,
+        {"category": cat.name, "primary_department": dept.name},
+    )
+    db.commit()
+    db.refresh(rule)
+    return {"id": str(rule.id), "priority": rule.priority, "is_active": rule.is_active}
+
+
+@router.patch("/routing-rules/{rule_id}")
+def update_routing_rule(
+    rule_id: UUID,
+    payload: RoutingRuleUpdateRequest,
+    current_user: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+):
+    rule = db.query(DepartmentRoutingRule).filter(DepartmentRoutingRule.id == rule_id).first()
+    if rule is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Routing rule not found.")
+    data = payload.model_dump(exclude_unset=True)
+    if "supporting_department_ids" in data and data["supporting_department_ids"] is not None:
+        data["supporting_department_ids"] = [str(s) for s in data["supporting_department_ids"]]
+    for k, v in data.items():
+        setattr(rule, k, v)
+    log_audit(db, current_user.id, "routing_rule.updated", "department_routing_rule", rule.id, data)
+    db.commit()
+    db.refresh(rule)
+    return {"id": str(rule.id), "priority": rule.priority, "is_active": rule.is_active}
+
+
+@router.delete("/routing-rules/{rule_id}")
+def delete_routing_rule(
+    rule_id: UUID,
+    current_user: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+):
+    rule = db.query(DepartmentRoutingRule).filter(DepartmentRoutingRule.id == rule_id).first()
+    if rule is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Routing rule not found.")
+    db.delete(rule)
+    log_audit(db, current_user.id, "routing_rule.deleted", "department_routing_rule", rule_id, {})
+    db.commit()
+    return {"message": "Routing rule deleted."}
+
+
+@router.post("/accountability/escalate-sla")
+def trigger_sla_escalation_sweep(
+    current_user: Profile = Depends(require_roles(UserRole.ADMINISTRATOR)),
+    db: Session = Depends(get_db),
+):
+    """Evaluate open issues for SLA deadlines, unaccepted assignments, or repeated reassignments."""
+    created = SLAService.run_escalation_sweep(db, actor_id=current_user.id)
+    return {
+        "escalations_created": len(created),
+        "escalation_ids": [str(e.id) for e in created],
+    }

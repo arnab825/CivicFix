@@ -34,13 +34,18 @@ export function PublicFooter() {
                 </Link>
               </li>
               <li>
-                <a href="/#how-it-works" className="hover:text-[#176B4D]">
+                <Link to="/how-it-works" className="hover:text-[#176B4D]">
                   How It Works
-                </a>
+                </Link>
               </li>
               <li>
                 <Link to="/explore" className="hover:text-[#176B4D]">
                   Explore Issues
+                </Link>
+              </li>
+              <li>
+                <Link to="/departments" className="hover:text-[#176B4D]">
+                  Departments
                 </Link>
               </li>
               <li>

@@ -3,8 +3,10 @@ import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  Building2,
   Calendar,
   CheckCircle2,
+  GitBranch,
   GitMerge,
   MapPin,
   MessageSquare,
@@ -533,6 +535,9 @@ export function AdminIssueDetailPage() {
         </div>
       </div>
 
+      {/* Department Rerouting & History */}
+      {id && <AdminRoutingCard issueId={id} currentDeptId={issue.department_id ?? null} />}
+
       {/* Staff Notes */}
       <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
         <div className="flex items-center gap-2">
@@ -597,6 +602,154 @@ export function AdminIssueDetailPage() {
           </button>
         </form>
       </div>
+    </div>
+  );
+}
+
+interface RoutingHistoryEntry {
+  id: string;
+  from_department_name: string | null;
+  to_department_name: string | null;
+  routing_mode: string;
+  reason: string | null;
+  created_at: string;
+}
+
+function AdminRoutingCard({
+  issueId,
+  currentDeptId,
+}: {
+  issueId: string;
+  currentDeptId: string | null;
+}) {
+  const queryClient = useQueryClient();
+  const [targetDeptId, setTargetDeptId] = useState(currentDeptId ?? '');
+  const [supportingDeptId, setSupportingDeptId] = useState('');
+  const [rerouteReason, setRerouteReason] = useState('');
+
+  const { data: departments = [] } = useQuery({
+    queryKey: ['departments'],
+    queryFn: async () => (await api.get<{ id: string; name: string; is_active: boolean }[]>('/departments')).data,
+  });
+
+  const { data: history = [] } = useQuery({
+    queryKey: ['issue-routing-history', issueId],
+    queryFn: async () =>
+      (await api.get<RoutingHistoryEntry[]>(`/issues/${issueId}/routing-history`)).data,
+  });
+
+  const rerouteMutation = useMutation({
+    mutationFn: async () =>
+      (
+        await api.post(`/issues/${issueId}/reroute`, {
+          department_id: targetDeptId,
+          reason: rerouteReason.trim(),
+          supporting_department_ids: supportingDeptId ? [supportingDeptId] : [],
+        })
+      ).data,
+    onSuccess: () => {
+      toast.success('Department routing updated.');
+      setRerouteReason('');
+      setSupportingDeptId('');
+      void queryClient.invalidateQueries({ queryKey: ['admin-issue', issueId] });
+      void queryClient.invalidateQueries({ queryKey: ['issue-routing-history', issueId] });
+      void queryClient.invalidateQueries({ queryKey: ['issue-coordinations', issueId] });
+    },
+    onError: () => toast.error('Unable to reroute department.'),
+  });
+
+  return (
+    <div className="rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs space-y-4">
+      <div className="flex items-center gap-2">
+        <GitBranch className="h-4 w-4 text-[#176B4D]" />
+        <h2 className="text-sm font-semibold text-[#17231E]">Department Routing &amp; Reassignment</h2>
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!targetDeptId || rerouteReason.trim().length < 3) {
+            toast.info('Select a target department and provide a brief reason.');
+            return;
+          }
+          rerouteMutation.mutate();
+        }}
+        className="grid grid-cols-1 gap-2.5 sm:grid-cols-4"
+      >
+        <select
+          aria-label="Target department"
+          value={targetDeptId}
+          onChange={(e) => setTargetDeptId(e.target.value)}
+          className="rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-xs text-[#17231E]"
+        >
+          <option value="">Select department...</option>
+          {departments
+            .filter((d) => d.is_active)
+            .map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+        </select>
+        <select
+          aria-label="Request supporting department"
+          value={supportingDeptId}
+          onChange={(e) => setSupportingDeptId(e.target.value)}
+          className="rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-xs text-[#17231E]"
+        >
+          <option value="">Optional supporting dept...</option>
+          {departments
+            .filter((d) => d.is_active && d.id !== targetDeptId)
+            .map((d) => (
+              <option key={d.id} value={d.id}>
+                + {d.name}
+              </option>
+            ))}
+        </select>
+        <input
+          type="text"
+          value={rerouteReason}
+          onChange={(e) => setRerouteReason(e.target.value)}
+          placeholder="Reason for reassignment..."
+          className="rounded-lg border border-[#E5EBE7] px-3 py-2 text-xs focus:border-[#176B4D] focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={rerouteMutation.isPending}
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#176B4D] px-4 py-2 text-xs font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
+        >
+          <Building2 className="h-3.5 w-3.5" />
+          Reroute Issue
+        </button>
+      </form>
+
+      {history.length > 0 && (
+        <div className="space-y-2 border-t border-[#E5EBE7] pt-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#68766F]">
+            Routing History
+          </p>
+          {history.map((entry) => (
+            <div
+              key={entry.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2 text-xs"
+            >
+              <div>
+                <span className="font-medium text-[#17231E]">
+                  {entry.from_department_name ? `${entry.from_department_name} → ` : ''}
+                  {entry.to_department_name ?? 'Unassigned'}
+                </span>
+                <span className="ml-2 rounded bg-[#E8F1EC] px-1.5 py-0.5 text-[10px] font-medium text-[#176B4D]">
+                  {entry.routing_mode}
+                </span>
+                {entry.reason && <p className="mt-0.5 text-[#68766F]">{entry.reason}</p>}
+              </div>
+              <span className="text-[11px] text-[#68766F]">
+                {new Date(entry.created_at).toLocaleString()}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

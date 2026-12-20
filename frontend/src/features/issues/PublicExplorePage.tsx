@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CheckCircle2, Clock, FileText, MapPin, RotateCcw, Search } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -14,10 +14,11 @@ import { useRealtimeIssues } from '@/hooks/useRealtimeIssues';
 
 export function PublicExplorePage() {
   useRealtimeIssues();
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [severityFilter, setSeverityFilter] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState(searchParams.get('category') ?? '');
   const [visibleLimit, setVisibleLimit] = useState(24);
 
   const { data: categories = [] } = useQuery({

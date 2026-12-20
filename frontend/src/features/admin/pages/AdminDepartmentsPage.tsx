@@ -4,6 +4,7 @@ import {
   Building2,
   Construction,
   Droplets,
+  GitBranch,
   HelpCircle,
   Lightbulb,
   Plus,
@@ -60,6 +61,11 @@ export function AdminDepartmentsPage() {
   const [deptEmail, setDeptEmail] = useState('');
   const [catName, setCatName] = useState('');
   const [catIcon, setCatIcon] = useState('construction');
+  const [ruleCategoryId, setRuleCategoryId] = useState('');
+  const [ruleWardId, setRuleWardId] = useState('');
+  const [rulePrimaryDeptId, setRulePrimaryDeptId] = useState('');
+  const [ruleSupportingDeptId, setRuleSupportingDeptId] = useState('');
+  const [rulePriority, setRulePriority] = useState(10);
 
   const { data: departments = [], isLoading: loadingDepts } = useQuery({
     queryKey: ['departments'],
@@ -304,6 +310,269 @@ export function AdminDepartmentsPage() {
           })}
         </div>
       </div>
+
+      {/* Deterministic Department Routing Rules */}
+      <RoutingRulesSection
+        departments={departments}
+        categories={categories}
+        ruleCategoryId={ruleCategoryId}
+        setRuleCategoryId={setRuleCategoryId}
+        ruleWardId={ruleWardId}
+        setRuleWardId={setRuleWardId}
+        rulePrimaryDeptId={rulePrimaryDeptId}
+        setRulePrimaryDeptId={setRulePrimaryDeptId}
+        ruleSupportingDeptId={ruleSupportingDeptId}
+        setRuleSupportingDeptId={setRuleSupportingDeptId}
+        rulePriority={rulePriority}
+        setRulePriority={setRulePriority}
+      />
+    </div>
+  );
+}
+
+interface RoutingRuleItem {
+  id: string;
+  category_name: string;
+  ward_name: string;
+  primary_department_name: string;
+  supporting_department_names: string[];
+  priority: number;
+  is_active: boolean;
+}
+
+function RoutingRulesSection({
+  departments,
+  categories,
+  ruleCategoryId,
+  setRuleCategoryId,
+  ruleWardId,
+  setRuleWardId,
+  rulePrimaryDeptId,
+  setRulePrimaryDeptId,
+  ruleSupportingDeptId,
+  setRuleSupportingDeptId,
+  rulePriority,
+  setRulePriority,
+}: {
+  departments: Department[];
+  categories: IssueCategory[];
+  ruleCategoryId: string;
+  setRuleCategoryId: (v: string) => void;
+  ruleWardId: string;
+  setRuleWardId: (v: string) => void;
+  rulePrimaryDeptId: string;
+  setRulePrimaryDeptId: (v: string) => void;
+  ruleSupportingDeptId: string;
+  setRuleSupportingDeptId: (v: string) => void;
+  rulePriority: number;
+  setRulePriority: (v: number) => void;
+}) {
+  const queryClient = useQueryClient();
+
+  const { data: rules = [] } = useQuery({
+    queryKey: ['routing-rules'],
+    queryFn: async () => (await api.get<RoutingRuleItem[]>('/government/routing-rules')).data,
+  });
+
+  const { data: wards = [] } = useQuery({
+    queryKey: ['wards'],
+    queryFn: async () => (await api.get<{ id: string; name: string }[]>('/government/wards')).data,
+  });
+
+  const createRuleMutation = useMutation({
+    mutationFn: async () =>
+      (
+        await api.post('/government/routing-rules', {
+          category_id: ruleCategoryId,
+          ward_id: ruleWardId || null,
+          primary_department_id: rulePrimaryDeptId,
+          supporting_department_ids: ruleSupportingDeptId ? [ruleSupportingDeptId] : [],
+          priority: rulePriority,
+          is_active: true,
+        })
+      ).data,
+    onSuccess: () => {
+      toast.success('Routing rule added.');
+      setRuleSupportingDeptId('');
+      void queryClient.invalidateQueries({ queryKey: ['routing-rules'] });
+    },
+    onError: () => toast.error('Unable to create routing rule.'),
+  });
+
+  const toggleRuleMutation = useMutation({
+    mutationFn: async (rule: RoutingRuleItem) =>
+      (
+        await api.patch(`/government/routing-rules/${rule.id}`, {
+          is_active: !rule.is_active,
+        })
+      ).data,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['routing-rules'] }),
+  });
+
+  const deleteRuleMutation = useMutation({
+    mutationFn: async (id: string) => (await api.delete(`/government/routing-rules/${id}`)).data,
+    onSuccess: () => {
+      toast.success('Routing rule removed.');
+      void queryClient.invalidateQueries({ queryKey: ['routing-rules'] });
+    },
+  });
+
+  return (
+    <div className="space-y-4 rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-semibold text-[#17231E]">
+          <GitBranch className="h-4 w-4 text-[#176B4D]" />
+          <span>Department Routing Rules ({rules.length})</span>
+        </div>
+        <span className="text-xs text-[#68766F]">
+          Ward-specific rules take priority over global category rules.
+        </span>
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!ruleCategoryId || !rulePrimaryDeptId) {
+            toast.info('Select both a category and primary department.');
+            return;
+          }
+          createRuleMutation.mutate();
+        }}
+        className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-6"
+      >
+        <select
+          aria-label="Rule Category"
+          value={ruleCategoryId}
+          onChange={(e) => setRuleCategoryId(e.target.value)}
+          className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-2 text-xs text-[#17231E]"
+        >
+          <option value="">Category...</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Rule Ward"
+          value={ruleWardId}
+          onChange={(e) => setRuleWardId(e.target.value)}
+          className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-2 text-xs text-[#17231E]"
+        >
+          <option value="">All Wards</option>
+          {wards.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Primary Department"
+          value={rulePrimaryDeptId}
+          onChange={(e) => setRulePrimaryDeptId(e.target.value)}
+          className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-2 text-xs text-[#17231E]"
+        >
+          <option value="">Primary Dept...</option>
+          {departments
+            .filter((d) => d.is_active)
+            .map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+        </select>
+        <select
+          aria-label="Supporting Department"
+          value={ruleSupportingDeptId}
+          onChange={(e) => setRuleSupportingDeptId(e.target.value)}
+          className="rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-2 text-xs text-[#17231E]"
+        >
+          <option value="">No Supporting Dept</option>
+          {departments
+            .filter((d) => d.is_active && d.id !== rulePrimaryDeptId)
+            .map((d) => (
+              <option key={d.id} value={d.id}>
+                + {d.name}
+              </option>
+            ))}
+        </select>
+        <input
+          type="number"
+          min={1}
+          max={1000}
+          value={rulePriority}
+          onChange={(e) => setRulePriority(Number(e.target.value) || 10)}
+          aria-label="Rule Priority"
+          className="rounded-lg border border-[#E5EBE7] px-2.5 py-2 text-xs text-[#17231E]"
+          placeholder="Priority (10)"
+        />
+        <button
+          type="submit"
+          disabled={createRuleMutation.isPending}
+          className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#176B4D] px-3 py-2 text-xs font-medium text-white hover:bg-[#2E8B68] disabled:opacity-50"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Add Rule
+        </button>
+      </form>
+
+      {rules.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-[#E5EBE7] bg-[#F8FAF9] uppercase text-[#68766F]">
+              <tr>
+                <th className="px-3 py-2">Category</th>
+                <th className="px-3 py-2">Ward</th>
+                <th className="px-3 py-2">Primary Dept</th>
+                <th className="px-3 py-2">Supporting</th>
+                <th className="px-3 py-2">Priority</th>
+                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E5EBE7]">
+              {rules.map((r) => (
+                <tr key={r.id}>
+                  <td className="px-3 py-2 font-medium text-[#17231E]">{r.category_name}</td>
+                  <td className="px-3 py-2 text-[#68766F]">{r.ward_name}</td>
+                  <td className="px-3 py-2 font-medium text-[#176B4D]">{r.primary_department_name}</td>
+                  <td className="px-3 py-2 text-[#68766F]">
+                    {r.supporting_department_names.length > 0
+                      ? r.supporting_department_names.join(', ')
+                      : '—'}
+                  </td>
+                  <td className="px-3 py-2 font-mono">{r.priority}</td>
+                  <td className="px-3 py-2">
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        r.is_active ? 'bg-[#E8F1EC] text-[#176B4D]' : 'bg-slate-100 text-[#68766F]'
+                      }`}
+                    >
+                      {r.is_active ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-right space-x-1.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleRuleMutation.mutate(r)}
+                      className="rounded border border-[#E5EBE7] px-2 py-0.5 hover:bg-[#F8FAF9]"
+                    >
+                      {r.is_active ? 'Disable' : 'Enable'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteRuleMutation.mutate(r.id)}
+                      className="rounded border border-red-200 px-2 py-0.5 text-[#D94B4B] hover:bg-red-50"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

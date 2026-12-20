@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowLeft,
+  Building2,
   Calendar,
   MapPin,
   MessageSquare,
@@ -154,6 +155,15 @@ export function IssueDetailPage() {
             <span className="rounded-md bg-[#E8F1EC] px-2 py-0.5 font-medium text-[#176B4D]">
               {issue.category.name}
             </span>
+          )}
+          {issue.department && (
+            <Link
+              to="/departments"
+              className="inline-flex items-center gap-1 rounded-md border border-[#E5EBE7] bg-[#F8FAF9] px-2 py-0.5 font-medium text-[#17231E] hover:border-[#176B4D] hover:text-[#176B4D]"
+            >
+              <Building2 className="h-3 w-3 text-[#176B4D]" />
+              {issue.department.name}
+            </Link>
           )}
         </div>
 

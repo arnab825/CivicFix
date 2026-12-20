@@ -17,6 +17,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { PublicLayout } from '@/features/public/components/PublicLayout';
 import { HomePage } from '@/features/public/pages/HomePage';
 import { AboutPage } from '@/features/public/pages/AboutPage';
+import { DepartmentsPage } from '@/features/public/pages/DepartmentsPage';
 import { HowItWorksPage } from '@/features/public/pages/HowItWorksPage';
 import { FullMapPage } from '@/features/public/pages/FullMapPage';
 import { CommunityPage } from '@/features/public/pages/CommunityPage';
@@ -250,6 +251,7 @@ export function App() {
               }
             />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="/departments" element={<DepartmentsPage />} />
             <Route path="/how-it-works" element={<HowItWorksPage />} />
             <Route
               path="/issues"

@@ -5,8 +5,8 @@ export interface CivicImageAsset {
 
 export const CIVIC_IMAGES: Record<string, CivicImageAsset> = {
   heroCity: {
-    url: 'https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=1400&q=80',
-    alt: 'Clean modern urban street and community infrastructure',
+    url: '/images/civic/public-infrastructure.jpg',
+    alt: 'Indian urban street and municipal civic infrastructure',
   },
   roadDamage: {
     url: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=900&q=80',

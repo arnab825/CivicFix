@@ -81,6 +81,7 @@ class IssueOut(ORMBase):
     address: str | None = None
     reporter_id: UUID
     reporter: ProfileOut | None = None
+    ward_id: UUID | None = None
     department_id: UUID | None = None
     department: DepartmentOut | None = None
     assigned_worker_id: UUID | None = None

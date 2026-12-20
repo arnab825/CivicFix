@@ -123,6 +123,10 @@ def create_issue(db: Session, payload: IssueCreate, reporter: Profile) -> Issue:
     db.add(issue)
     db.flush()
 
+    from app.services.routing_service import RoutingService
+
+    RoutingService.route_issue(db, issue, actor_id=reporter.id)
+
     history = IssueStatusHistory(
         issue_id=issue.id,
         from_status=None,
