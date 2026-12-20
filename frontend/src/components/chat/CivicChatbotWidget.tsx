@@ -325,8 +325,14 @@ export function CivicChatbotWidget() {
             language: data.detected_language,
             languageName: data.language_name,
           });
-        } catch {
-          setVoiceNotice('Voice transcription failed. Please type your message instead.');
+        } catch (err: unknown) {
+          const detail =
+            (err as { response?: { data?: { detail?: string } }; message?: string })?.response?.data
+              ?.detail ||
+            ((err as { message?: string })?.message === 'Network Error'
+              ? 'Backend voice service is unreachable. Make sure the backend server is running.'
+              : null);
+          setVoiceNotice(detail || 'Voice transcription failed. Please type your message instead.');
         } finally {
           setTranscribing(false);
         }
