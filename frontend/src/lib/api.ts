@@ -10,6 +10,9 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use(async (config) => {
+  if (config.data instanceof FormData && config.headers) {
+    delete config.headers['Content-Type'];
+  }
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (token) {

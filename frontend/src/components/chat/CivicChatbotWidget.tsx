@@ -309,9 +309,7 @@ export function CivicChatbotWidget() {
             language_name: string;
             available: boolean;
             detail?: string | null;
-          }>('/ml/voice/transcribe', form, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-          });
+          }>('/ml/voice/transcribe', form);
 
           if (!data.available || !data.transcript.trim()) {
             setVoiceNotice(
