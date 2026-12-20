@@ -140,3 +140,41 @@ def test_chatbot_report_status_ownership_and_followup():
         )
         assert followup.status_code == 200
         assert followup.json()["intent"] == "check_status"
+
+
+def test_chatbot_voice_report_drafting_en_bn_hi():
+    with SessionLocal() as db:
+        before_count = db.query(Issue).count()
+
+    # 1. Quota-exhausted / fallback drafting in Bengali
+    with patch("app.services.nlp.chatbot_service.CivicChatbotService._generate_llm_reply", return_value=None):
+        bn_res = client.post(
+            "/api/v1/ml/chat",
+            json={"message": "আমি রাস্তার ভাঙা বাতি নিয়ে রিপোর্ট করতে চাই"},
+        )
+    assert bn_res.status_code == 200
+    bn_data = bn_res.json()
+    assert bn_data["intent"] == "draft_report"
+    assert bn_data["detected_language"] == "bn"
+    assert bn_data["report_draft"] is not None
+    assert bn_data["report_draft"]["suggested_category_slug"] == "streetlight-problems"
+    assert any(lnk["path"] == "/report" for lnk in bn_data["links"])
+
+    # 2. Gemini-assisted drafting in English
+    with patch(
+        "app.services.nlp.chatbot_service.CivicChatbotService._generate_llm_reply",
+        return_value="I prepared a Road Damage draft for you. Please confirm the map pin on Report Issue.",
+    ):
+        en_res = client.post(
+            "/api/v1/ml/chat",
+            json={"message": "I want to report a deep pothole near Sector V"},
+        )
+    assert en_res.status_code == 200
+    en_data = en_res.json()
+    assert en_data["intent"] == "draft_report"
+    assert en_data["provider"] == "gemini_multilingual"
+    assert en_data["report_draft"]["suggested_category_slug"] == "road-damage"
+
+    # 3. Chatbot never auto-submits an issue into the database
+    with SessionLocal() as db:
+        assert db.query(Issue).count() == before_count

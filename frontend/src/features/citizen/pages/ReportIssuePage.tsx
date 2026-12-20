@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, ImagePlus, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -8,13 +8,27 @@ import { devLog } from '@/lib/devLog';
 import type { IssueCategory, IssueSeverity } from '@/types';
 import { MapPanel } from '@/components/map/MapPanel';
 
+interface VoiceDraftState {
+  voiceDraft?: {
+    title?: string;
+    description?: string;
+    suggested_category_slug?: string;
+    preferredLanguage?: 'auto' | 'en' | 'bn' | 'hi';
+  };
+}
+
 export function ReportIssuePage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const voiceDraft = (location.state as VoiceDraftState | null)?.voiceDraft;
+
   const [step, setStep] = useState(1);
-  const [preferredLanguage, setPreferredLanguage] = useState<'auto' | 'en' | 'bn' | 'hi'>('auto');
+  const [preferredLanguage, setPreferredLanguage] = useState<'auto' | 'en' | 'bn' | 'hi'>(
+    voiceDraft?.preferredLanguage ?? 'auto',
+  );
   const [categoryId, setCategoryId] = useState('');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const [title, setTitle] = useState(voiceDraft?.title ?? '');
+  const [description, setDescription] = useState(voiceDraft?.description ?? '');
   const [severity, setSeverity] = useState<IssueSeverity>('medium');
   const [pincode, setPincode] = useState('');
   const [address, setAddress] = useState('');
@@ -52,6 +66,12 @@ export function ReportIssuePage() {
     queryKey: ['categories'],
     queryFn: async () => (await api.get<IssueCategory[]>('/categories')).data,
   });
+
+  const effectiveCategoryId =
+    categoryId ||
+    (voiceDraft?.suggested_category_slug
+      ? (categories.find((c) => c.slug === voiceDraft.suggested_category_slug)?.id ?? '')
+      : '');
 
   const handleAiPolish = async () => {
     if (!title.trim() && !description.trim()) {
@@ -176,7 +196,7 @@ export function ReportIssuePage() {
 
   const checkNearbyArea = async (lat: number, lng: number) => {
     try {
-      const selectedCat = categories.find((c) => c.id === categoryId);
+      const selectedCat = categories.find((c) => c.id === effectiveCategoryId);
       const { data } = await api.post<
         {
           issue_id: string;
@@ -220,7 +240,7 @@ export function ReportIssuePage() {
       const { data: created } = await api.post<{ id: string }>('/issues', {
         title,
         description,
-        category_id: categoryId || categories[0]?.id,
+        category_id: effectiveCategoryId || categories[0]?.id,
         severity,
         latitude: coords[0],
         longitude: coords[1],
@@ -352,7 +372,7 @@ export function ReportIssuePage() {
                       English preview: <span className="italic">{suggestedCategoryMatch.translatedText}</span>
                     </p>
                   )}
-                  {suggestedCategoryMatch && categoryId !== suggestedCategoryMatch.id && (
+                  {suggestedCategoryMatch && effectiveCategoryId !== suggestedCategoryMatch.id && (
                     <button
                       type="button"
                       onClick={() => setCategoryId(suggestedCategoryMatch.id)}
@@ -368,7 +388,7 @@ export function ReportIssuePage() {
               <div>
                 <label className="block text-sm font-medium text-[#17231E]">Category</label>
                 <select
-                  value={categoryId}
+                  value={effectiveCategoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-sm"
                 >

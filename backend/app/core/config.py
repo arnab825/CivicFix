@@ -48,6 +48,23 @@ class Settings(BaseSettings):
     HF_EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     HF_GRADIO_CLASSIFIER_URL: str = ""
 
+    # Free & Open-Source Local Voice Assistant (STT / TTS)
+    VOICE_ENABLED: bool = True
+    STT_PROVIDER: str = "faster_whisper"  # faster_whisper | indic_conformer | disabled
+    STT_WHISPER_MODEL: str = "small"
+    STT_INDIC_CONFORMER_MODEL: str = "ai4bharat/indic-conformer-600m-multilingual"
+    STT_DEVICE: str = "auto"  # auto | cpu | cuda
+    STT_COMPUTE_TYPE: str = "int8"
+    VOICE_MAX_AUDIO_BYTES: int = 5 * 1024 * 1024
+    VOICE_MAX_DURATION_SECONDS: float = 45.0
+    VOICE_TIMEOUT_SECONDS: float = 20.0
+    TTS_PROVIDER: str = "indic_parler"  # indic_parler | indic_f5 | mms_vits | disabled
+    TTS_INDIC_PARLER_MODEL: str = "ai4bharat/indic-parler-tts"
+    TTS_INDIC_F5_MODEL: str = "ai4bharat/IndicF5"
+    TTS_MAX_TEXT_CHARS: int = 800
+    TTS_CHUNK_CHARS: int = 220
+    TTS_CACHE_MAX_ITEMS: int = 64
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
@@ -25,6 +25,7 @@ from app.services.nlp import ModerationReviewService, analyze_issue_text, duplic
 from app.services.nlp.chatbot_service import ChatRequest, ChatResponse, CivicChatbotService
 from app.services.nlp.moderation_service import ModerationScreeningResult
 from app.services.nlp.schemas import NLPAnalysisResult
+from app.services.voice import audio_processing_service, stt_service, tts_service, voice_language_service
 
 router = APIRouter(prefix="/ml", tags=["AI/ML (Optional)"])
 
@@ -140,6 +141,154 @@ def civic_chatbot(
 def nlp_health_check():
     """Return Hugging Face NLP configuration and model readiness metadata."""
     return model_registry.health_check()
+
+
+class VoiceTranscribeResponse(BaseModel):
+    transcript: str
+    detected_language: str = "en"
+    language_name: str = "English"
+    is_code_switched: bool = False
+    duration_seconds: float | None = None
+    confidence: float = 0.0
+    provider: str = "unavailable"
+    model_id: str | None = None
+    latency_ms: int = 0
+    available: bool = False
+    detail: str | None = None
+
+
+@router.get("/voice/health")
+def voice_health_check():
+    """Return local Speech-to-Text / Text-to-Speech availability and upload limits."""
+    settings = get_settings()
+    return {
+        "voice_enabled": settings.VOICE_ENABLED,
+        "stt_provider": settings.STT_PROVIDER,
+        "stt_model": (
+            settings.STT_INDIC_CONFORMER_MODEL
+            if settings.STT_PROVIDER == "indic_conformer"
+            else f"faster-whisper-{settings.STT_WHISPER_MODEL}"
+        ),
+        "stt_available": stt_service.is_available(),
+        "tts_provider": settings.TTS_PROVIDER,
+        "tts_model": (
+            settings.TTS_INDIC_PARLER_MODEL
+            if settings.TTS_PROVIDER == "indic_parler"
+            else settings.TTS_INDIC_F5_MODEL
+        ),
+        "tts_available": tts_service.is_available(),
+        "max_audio_bytes": settings.VOICE_MAX_AUDIO_BYTES,
+        "max_duration_seconds": settings.VOICE_MAX_DURATION_SECONDS,
+    }
+
+
+class TTSSynthesizeRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=1200)
+    language: str = Field(default="auto", max_length=16)
+
+
+class TTSSynthesizeResponse(BaseModel):
+    available: bool = False
+    audio_base64: str | None = None
+    mime_type: str = "audio/wav"
+    language: str = "en"
+    provider: str = "text_only_fallback"
+    model_id: str | None = None
+    sample_rate: int = 16000
+    chunks_synthesized: int = 0
+    cache_hit: bool = False
+    latency_ms: int = 0
+    detail: str | None = None
+
+
+@router.post("/voice/synthesize", response_model=TTSSynthesizeResponse)
+async def synthesize_voice_speech(
+    payload: TTSSynthesizeRequest,
+    _current_user: Profile | None = Depends(get_optional_user),
+) -> TTSSynthesizeResponse:
+    """Synthesize chatbot speech locally using open-source HF TTS with caching and text-only fallback."""
+    import base64
+
+    import anyio
+
+    lang = payload.language.strip().lower()
+    if lang not in {"en", "bn", "hi"}:
+        lang_res = voice_language_service.resolve_transcript_language(payload.text, preferred_language="auto")
+        lang = lang_res.detected_language if lang_res.detected_language in {"en", "bn", "hi"} else "en"
+
+    res = await anyio.to_thread.run_sync(tts_service.synthesize, payload.text, lang)
+    encoded = base64.b64encode(res.audio_bytes).decode("ascii") if res.available and res.audio_bytes else None
+    return TTSSynthesizeResponse(
+        available=bool(res.available and encoded),
+        audio_base64=encoded,
+        mime_type=res.mime_type,
+        language=res.language,
+        provider=res.provider,
+        model_id=res.model_id,
+        sample_rate=res.sample_rate,
+        chunks_synthesized=res.chunks_synthesized,
+        cache_hit=res.cache_hit,
+        latency_ms=res.latency_ms,
+        detail=res.detail,
+    )
+
+
+@router.post("/voice/transcribe", response_model=VoiceTranscribeResponse)
+async def transcribe_voice_audio(
+    file: UploadFile = File(...),
+    preferred_language: str = Form("auto"),
+    _current_user: Profile | None = Depends(get_optional_user),
+) -> VoiceTranscribeResponse:
+    """Transcribe citizen voice audio locally without storing raw recordings."""
+    import anyio
+
+    prepared = await audio_processing_service.prepare_upload(file)
+    try:
+        stt_res = await anyio.to_thread.run_sync(
+            stt_service.transcribe,
+            prepared.path,
+            preferred_language,
+            prepared.duration_seconds,
+        )
+        if not stt_res.available or not stt_res.transcript:
+            return VoiceTranscribeResponse(
+                transcript=stt_res.transcript,
+                detected_language=(
+                    preferred_language if preferred_language in {"en", "bn", "hi"} else stt_res.detected_language
+                ),
+                language_name={"bn": "Bengali", "hi": "Hindi"}.get(
+                    preferred_language if preferred_language in {"en", "bn", "hi"} else stt_res.detected_language,
+                    "English",
+                ),
+                duration_seconds=stt_res.duration_seconds or prepared.duration_seconds,
+                confidence=stt_res.language_probability,
+                provider=stt_res.provider,
+                model_id=stt_res.model_id,
+                latency_ms=stt_res.latency_ms,
+                available=stt_res.available,
+                detail=stt_res.detail,
+            )
+
+        lang_res = voice_language_service.resolve_transcript_language(
+            transcript=stt_res.transcript,
+            preferred_language=preferred_language,
+            asr_detected_language=stt_res.detected_language,
+        )
+        return VoiceTranscribeResponse(
+            transcript=stt_res.transcript,
+            detected_language=lang_res.detected_language,
+            language_name=lang_res.language_name,
+            is_code_switched=lang_res.is_code_switched,
+            duration_seconds=stt_res.duration_seconds or prepared.duration_seconds,
+            confidence=stt_res.language_probability,
+            provider=stt_res.provider,
+            model_id=stt_res.model_id,
+            latency_ms=stt_res.latency_ms,
+            available=True,
+            detail=stt_res.detail,
+        )
+    finally:
+        audio_processing_service.cleanup(prepared.path)
 
 
 @router.post("/screen-moderation", response_model=ModerationScreeningResult)
