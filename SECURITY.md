@@ -27,9 +27,13 @@ CivicFix enforces defense-in-depth across authentication, authorization, databas
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in CivicFix, please **do not** open a public GitHub issue.
+If you discover a security vulnerability or bug in CivicFix, please report it through one of the following channels:
 
-Instead, report it privately by contacting the repository maintainer (`arnab825`) via GitHub Security Advisories or email (`tmsl.mca27.arnabroy@gmail.com`) with:
+- **GitHub Security Advisories (Private):** Submit a private report via the repository's **Security → Advisories** tab (`https://github.com/arnab825/CivicFix/security`).
+- **GitHub Issues / Pull Requests:** Open an issue or pull request on `https://github.com/arnab825/CivicFix` (avoid posting live credentials or exploit payloads publicly).
+- **Direct Contact:** Reach out to the maintainer (`arnab825`) via **LinkedIn** or the links on his GitHub profile (`https://github.com/arnab825`).
+
+Please include:
 1. Description of the vulnerability and affected endpoint/component.
 2. Steps to reproduce or proof-of-concept.
 3. Potential impact and suggested remediation (if known).
