@@ -1,20 +1,28 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   Building2,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  Construction,
   Droplets,
+  HelpCircle,
   Lightbulb,
   MapPin,
   Search,
   ShieldCheck,
   Sparkles,
+  Tag,
   Trash2,
+  Waves,
   Wrench,
+  type LucideIcon,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { CIVIC_IMAGES, type CivicImageAsset } from '@/features/public/assets/images';
 import type { IssueCategory } from '@/types';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -39,10 +47,50 @@ function getDeptIcon(name: string) {
   return Building2;
 }
 
+function getDeptServiceImage(name: string): CivicImageAsset {
+  const n = name.toLowerCase();
+  if (n.includes('light') || n.includes('electric')) return CIVIC_IMAGES.streetlight;
+  if (n.includes('drain') || n.includes('sewer') || n.includes('storm')) return CIVIC_IMAGES.drainage;
+  if (n.includes('water') || n.includes('supply')) return CIVIC_IMAGES.waterLeakage;
+  if (n.includes('sanit') || n.includes('waste') || n.includes('garbage')) return CIVIC_IMAGES.wasteManagement;
+  if (n.includes('road') || n.includes('works') || n.includes('highway')) return CIVIC_IMAGES.roadDamage;
+  return CIVIC_IMAGES.publicInfrastructure;
+}
+
+function getCategoryIcon(slugOrName: string): LucideIcon {
+  const s = slugOrName.toLowerCase();
+  if (s.includes('road') || s.includes('pothole') || s.includes('construction')) return Construction;
+  if (s.includes('garbage') || s.includes('waste') || s.includes('trash')) return Trash2;
+  if (s.includes('light') || s.includes('bulb')) return Lightbulb;
+  if (s.includes('water') || s.includes('leak')) return Droplets;
+  if (s.includes('drain') || s.includes('flood')) return Waves;
+  if (s.includes('public') || s.includes('infra') || s.includes('building')) return Building2;
+  if (s.includes('sanit')) return Sparkles;
+  if (s.includes('other')) return HelpCircle;
+  return Tag;
+}
+
+function CategoryGlyph({ slugOrName, className }: { slugOrName: string; className?: string }) {
+  const Icon = getCategoryIcon(slugOrName);
+  return <Icon className={className} />;
+}
+
 export function DepartmentsPage() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [activeOnly, setActiveOnly] = useState(true);
+  const categoryMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (categoryMenuRef.current && !categoryMenuRef.current.contains(e.target as Node)) {
+        setCategoryMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   const { data: departments = [], isLoading } = useQuery({
     queryKey: ['public-departments'],
@@ -110,20 +158,91 @@ export function DepartmentsPage() {
               className="w-full rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] py-2 pl-9 pr-3 text-sm text-[#17231E] focus:border-[#176B4D] focus:bg-white focus:outline-none"
             />
           </div>
-          <div className="sm:col-span-4">
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              aria-label="Filter by issue category"
-              className="w-full rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-sm text-[#17231E]"
-            >
-              <option value="">All Issue Categories</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+          <div className="relative sm:col-span-4" ref={categoryMenuRef}>
+            {(() => {
+              const selectedCat = categories.find((c) => c.id === categoryFilter);
+              return (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Filter by issue category"
+                    aria-expanded={categoryMenuOpen}
+                    onClick={() => setCategoryMenuOpen((prev) => !prev)}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-sm text-[#17231E] transition-colors hover:border-[#176B4D]/50 focus:border-[#176B4D] focus:outline-none"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <CategoryGlyph
+                        slugOrName={selectedCat ? selectedCat.slug || selectedCat.name : ''}
+                        className="h-4 w-4 shrink-0 text-[#176B4D]"
+                      />
+                      <span className="truncate">
+                        {selectedCat ? selectedCat.name : 'All Issue Categories'}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#68766F] transition-transform ${
+                        categoryMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {categoryMenuOpen && (
+                    <div
+                      role="listbox"
+                      aria-label="Issue categories"
+                      className="absolute left-0 right-0 z-30 mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-[#E5EBE7] bg-white py-1 shadow-lg"
+                    >
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={categoryFilter === ''}
+                        onClick={() => {
+                          setCategoryFilter('');
+                          setCategoryMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm transition-colors ${
+                          categoryFilter === ''
+                            ? 'bg-[#E8F1EC] font-semibold text-[#176B4D]'
+                            : 'text-[#17231E] hover:bg-[#F8FAF9]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Tag className="h-4 w-4 shrink-0 text-[#176B4D]" />
+                          <span>All Issue Categories</span>
+                        </span>
+                        {categoryFilter === '' && <Check className="h-4 w-4 text-[#176B4D]" />}
+                      </button>
+                      {categories.map((c) => {
+                        const CatIcon = getCategoryIcon(c.slug || c.name);
+                        const isSelected = categoryFilter === c.id;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            onClick={() => {
+                              setCategoryFilter(c.id);
+                              setCategoryMenuOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm transition-colors ${
+                              isSelected
+                                ? 'bg-[#E8F1EC] font-semibold text-[#176B4D]'
+                                : 'text-[#17231E] hover:bg-[#F8FAF9]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <CatIcon className="h-4 w-4 shrink-0 text-[#176B4D]" />
+                              <span>{c.name}</span>
+                            </span>
+                            {isSelected && <Check className="h-4 w-4 text-[#176B4D]" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-[#17231E] sm:col-span-2 sm:justify-end">
             <input
@@ -149,12 +268,22 @@ export function DepartmentsPage() {
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {filtered.map((dept) => {
               const Icon = getDeptIcon(dept.name);
+              const serviceImg = getDeptServiceImage(dept.name);
               return (
                 <article
                   key={dept.id}
-                  className="flex flex-col justify-between rounded-xl border border-[#E5EBE7] bg-white p-6 transition-colors hover:border-[#176B4D]/40"
+                  className="flex flex-col justify-between overflow-hidden rounded-xl border border-[#E5EBE7] bg-white transition-colors hover:border-[#176B4D]/40"
                 >
                   <div>
+                    <div className="h-40 w-full overflow-hidden border-b border-[#E5EBE7] bg-[#F8FAF9]">
+                      <img
+                        src={serviceImg.url}
+                        alt={`${dept.name} — ${serviceImg.alt}`}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    <div className="p-6 pb-0">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#E8F1EC] text-[#176B4D]">
@@ -202,22 +331,26 @@ export function DepartmentsPage() {
                           Supported Issue Categories
                         </p>
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {dept.supported_categories.map((cat) => (
-                            <Link
-                              key={cat.id}
-                              to={`/explore?category=${cat.id}`}
-                              className="inline-flex items-center gap-1 rounded-md border border-[#E5EBE7] bg-[#F8FAF9] px-2 py-0.5 text-[11px] font-medium text-[#17231E] hover:border-[#176B4D] hover:text-[#176B4D]"
-                            >
-                              <Sparkles className="h-2.5 w-2.5 text-[#176B4D]" />
-                              {cat.name}
-                            </Link>
-                          ))}
+                          {dept.supported_categories.map((cat) => {
+                            const CatIcon = getCategoryIcon(cat.slug || cat.name);
+                            return (
+                              <Link
+                                key={cat.id}
+                                to={`/explore?category=${cat.id}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-[#E5EBE7] bg-[#F8FAF9] px-2 py-0.5 text-[11px] font-medium text-[#17231E] hover:border-[#176B4D] hover:text-[#176B4D]"
+                              >
+                                <CatIcon className="h-3 w-3 text-[#176B4D]" />
+                                {cat.name}
+                              </Link>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
+                    </div>
                   </div>
 
-                  <div className="mt-5 border-t border-[#E5EBE7] pt-3">
+                  <div className="mt-5 border-t border-[#E5EBE7] px-6 py-3">
                     <div className="flex items-start gap-1.5 text-xs text-[#68766F]">
                       <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#176B4D]" />
                       <span>
