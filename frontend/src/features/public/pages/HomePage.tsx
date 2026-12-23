@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -6,6 +6,8 @@ import {
   Building2,
   Camera,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   GitBranch,
   MapPin,
@@ -34,25 +36,29 @@ const HOW_IT_WORKS = [
   {
     step: '01',
     title: 'Report a problem',
-    desc: 'Submit a description, photographs, and exact map coordinates.',
+    desc: 'Submit a description in English, Bengali, or Hindi with photos and exact GPS coordinates.',
+    outcome: 'Tracking Code + Map Pin',
     Icon: Camera,
   },
   {
     step: '02',
-    title: 'Review and categorise the issue',
-    desc: 'AI-assisted triage and verification confirm category and priority.',
+    title: 'Review and categorise',
+    desc: 'AI-assisted triage and verification confirm the issue category, severity, and SLA target.',
+    outcome: 'Verified Priority & SLA',
     Icon: ShieldCheck,
   },
   {
     step: '03',
-    title: 'Route to the responsible department',
-    desc: 'Deterministic ward and category rules route primary and supporting teams.',
+    title: 'Route to department',
+    desc: 'Deterministic ward and category rules route primary and supporting municipal teams.',
+    outcome: 'Primary + Supporting Dept',
     Icon: GitBranch,
   },
   {
     step: '04',
-    title: 'Track field work and resolution',
-    desc: 'Follow live status updates and inspect before-and-after evidence.',
+    title: 'Track to resolution',
+    desc: 'Follow live field updates, inspect before-and-after photos, and confirm completion.',
+    outcome: 'Citizen-Verified Fix',
     Icon: ClipboardCheck,
   },
 ];
@@ -65,6 +71,44 @@ const ROUTING_PIPELINE = [
   { label: 'Resolution', sub: 'Citizen-verified completion' },
 ];
 
+const SERVICE_SLIDES = [
+  {
+    badge: 'Field & Citizen Coordination',
+    title: 'Verified On-Site Inspections & Resolution',
+    desc: 'Municipal field engineers and residents verify completed street and utility repairs together with before-and-after photographic evidence.',
+    routing: 'Primary Lead + Citizen Verification',
+    img: CIVIC_IMAGES.communityCitizens,
+  },
+  {
+    badge: 'Electrical & Lighting',
+    title: 'Streetlight Outages & Night Safety',
+    desc: 'Dark stretches, flickering LED fixtures, and damaged poles are automatically routed to Electrical & Lighting crews by ward.',
+    routing: 'Electrical & Lighting · Public Infrastructure',
+    img: CIVIC_IMAGES.streetlight,
+  },
+  {
+    badge: 'Water & Drainage',
+    title: 'Water Main Leaks & Pipeline Maintenance',
+    desc: 'Burst supply pipes, leaking street valves, and water pressure hazards are prioritized with SLA deadlines for rapid containment.',
+    routing: 'Water & Drainage · Rapid Response',
+    img: CIVIC_IMAGES.waterLeakage,
+  },
+  {
+    badge: 'Multi-Department Coordination',
+    title: 'Storm Drainage & Waterlogging Response',
+    desc: 'Monsoon waterlogging triggers primary Drainage clearance alongside supporting Public Works & Roads surface restoration.',
+    routing: 'Drainage (Primary) + Roads (Supporting)',
+    img: CIVIC_IMAGES.drainage,
+  },
+  {
+    badge: 'Parks & Civic Facilities',
+    title: 'Walkways, Benches & Public Spaces',
+    desc: 'Damaged footpaths, park seating, and neighborhood transit shelters are tracked transparently from report to repair.',
+    routing: 'Parks & Civic Facilities',
+    img: CIVIC_IMAGES.publicInfrastructure,
+  },
+];
+
 export function HomePage() {
   const { profile } = useAuthStore();
   const isStaff = Boolean(
@@ -72,6 +116,16 @@ export function HomePage() {
   );
   const [mapStatus, setMapStatus] = useState('');
   const [mapSearch, setMapSearch] = useState('');
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [slidePaused, setSlidePaused] = useState(false);
+
+  useEffect(() => {
+    if (isStaff || slidePaused) return;
+    const timer = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % SERVICE_SLIDES.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [isStaff, slidePaused]);
 
   const { data: summary } = useQuery({
     queryKey: ['public-home-summary'],
@@ -181,21 +235,23 @@ export function HomePage() {
       </section>
 
       {/* 2. Trust & Platform Capabilities */}
-      <section className="border-b border-[#E5EBE7] bg-[#F8FAF9]">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-4 py-5 sm:px-6 lg:grid-cols-4 lg:px-8">
+      <section className="border-b border-[#E5EBE7] bg-[#E8F1EC]/50">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-4 py-4 sm:px-6 lg:grid-cols-4 lg:px-8">
           {TRUST_PRINCIPLES.map((item) => (
             <div
               key={item}
               className="flex items-center gap-2 text-xs font-medium text-[#17231E] sm:text-sm"
             >
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#176B4D]" />
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#176B4D] text-white">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              </span>
               <span>{item}</span>
             </div>
           ))}
         </div>
       </section>
 
-      {/* 3. How CivicFix Works */}
+      {/* 3. How CivicFix Works (Connected Editorial Stepper) */}
       <section id="how-it-works" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
@@ -211,58 +267,96 @@ export function HomePage() {
           </div>
           <Link
             to="/how-it-works"
-            className="text-sm font-medium text-[#176B4D] hover:underline"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#176B4D] hover:underline"
           >
-            View full lifecycle &rarr;
+            View full lifecycle
+            <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 divide-y divide-[#E5EBE7] rounded-xl border border-[#E5EBE7] bg-white lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-          {HOW_IT_WORKS.map((item) => {
-            const Icon = item.Icon;
-            return (
-              <div key={item.step} className="p-6">
-                <div className="flex items-center justify-between">
-                  <div className="rounded-lg bg-[#E8F1EC] p-2 text-[#176B4D]">
-                    <Icon className="h-4 w-4" />
+        <div className="relative mt-10">
+          {/* Desktop horizontal connector line behind step nodes */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-10 right-10 top-6 hidden h-0.5 bg-[#E5EBE7] lg:block"
+          />
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {HOW_IT_WORKS.map((item) => {
+              const Icon = item.Icon;
+              return (
+                <div
+                  key={item.step}
+                  className="group relative flex flex-col justify-between rounded-xl border border-[#E5EBE7] bg-white p-6 transition-all hover:-translate-y-0.5 hover:border-[#176B4D]/45 hover:shadow-sm"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="relative z-10 flex h-11 w-11 items-center justify-center rounded-xl border border-[#176B4D]/20 bg-[#E8F1EC] text-[#176B4D] transition-colors group-hover:bg-[#176B4D] group-hover:text-white">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <span className="rounded-full border border-[#E5EBE7] bg-[#F8FAF9] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#176B4D]">
+                        STEP {item.step}
+                      </span>
+                    </div>
+                    <h3 className="mt-5 text-base font-semibold text-[#17231E]">{item.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[#68766F]">{item.desc}</p>
                   </div>
-                  <span className="font-mono text-xs font-semibold text-[#68766F]">
-                    STEP {item.step}
-                  </span>
+
+                  <div className="mt-5 border-t border-[#E5EBE7] pt-3">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#176B4D]">
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                      {item.outcome}
+                    </span>
+                  </div>
                 </div>
-                <h3 className="mt-4 text-base font-semibold text-[#17231E]">{item.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#68766F]">{item.desc}</p>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </section>
 
       {/* 4. Explore Civic Issues */}
       <section className="border-y border-[#E5EBE7] bg-white">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-            <div className="space-y-5 lg:col-span-5">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#176B4D]">
-                  Public Explorer
-                </span>
-                <h2 className="mt-1 text-3xl font-bold tracking-tight text-[#17231E]">
-                  Explore Civic Issues
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-[#68766F]">
-                  Filter recent public reports and inspect their locations on the interactive map.
-                </p>
-              </div>
+          <div className="flex flex-col justify-between gap-4 border-b border-[#E5EBE7] pb-6 sm:flex-row sm:items-end">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#176B4D]">
+                Public Explorer
+              </span>
+              <h2 className="mt-1 text-3xl font-bold tracking-tight text-[#17231E]">
+                Explore Civic Issues
+              </h2>
+              <p className="mt-1.5 text-sm text-[#68766F]">
+                Filter recent public reports and inspect their locations on the interactive map.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <Link
+                to="/explore"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#176B4D] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#124C3A] sm:text-sm"
+              >
+                Open Full Issue Explorer
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/map"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-4 py-2 text-xs font-semibold text-[#17231E] transition-colors hover:border-[#176B4D]/40 hover:bg-white sm:text-sm"
+              >
+                <MapPin className="h-4 w-4 text-[#176B4D]" />
+                Full Map
+              </Link>
+            </div>
+          </div>
 
-              <div className="space-y-3">
-                <div className="relative">
+          <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+            <div className="space-y-4 lg:col-span-5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                <div className="relative sm:col-span-7">
                   <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#68766F]" />
                   <input
                     type="text"
                     value={mapSearch}
                     onChange={(e) => setMapSearch(e.target.value)}
-                    placeholder="Filter by keyword or street..."
+                    placeholder="Search keyword or street..."
                     className="w-full rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] py-2 pl-9 pr-3 text-sm text-[#17231E] focus:border-[#176B4D] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -270,7 +364,7 @@ export function HomePage() {
                   value={mapStatus}
                   onChange={(e) => setMapStatus(e.target.value)}
                   aria-label="Filter map by status"
-                  className="w-full rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-sm text-[#17231E]"
+                  className="rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-sm text-[#17231E] sm:col-span-5"
                 >
                   <option value="">All Statuses</option>
                   <option value="submitted">Submitted</option>
@@ -285,41 +379,57 @@ export function HomePage() {
                   <Link
                     key={issue.id}
                     to={`/issues/${issue.id}`}
-                    className="block rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] p-4 transition-colors hover:border-[#176B4D]/40"
+                    className="group block rounded-xl border border-[#E5EBE7] border-l-4 border-l-[#176B4D] bg-[#F8FAF9] p-4 transition-all hover:border-[#176B4D]/40 hover:bg-white hover:shadow-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs text-[#68766F]">{issue.report_code}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-medium text-[#176B4D]">
+                          {issue.report_code}
+                        </span>
+                        {issue.category && (
+                          <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#68766F] border border-[#E5EBE7]">
+                            {issue.category.name}
+                          </span>
+                        )}
+                      </div>
                       <StatusBadge status={issue.status} />
                     </div>
-                    <h3 className="mt-1.5 text-sm font-semibold text-[#17231E]">{issue.title}</h3>
-                    <div className="mt-2 flex items-center justify-between text-xs text-[#68766F]">
-                      <PriorityBadge severity={issue.severity} />
+                    <h3 className="mt-2 line-clamp-1 text-sm font-semibold text-[#17231E] group-hover:text-[#176B4D]">
+                      {issue.title}
+                    </h3>
+                    {issue.address && (
+                      <p className="mt-1 flex items-center gap-1 truncate text-xs text-[#68766F]">
+                        <MapPin className="h-3 w-3 shrink-0 text-[#176B4D]" />
+                        <span className="truncate">{issue.address}</span>
+                      </p>
+                    )}
+                    <div className="mt-2.5 flex items-center justify-between border-t border-[#E5EBE7]/80 pt-2 text-xs text-[#68766F]">
+                      <div className="flex items-center gap-2">
+                        <PriorityBadge severity={issue.severity} />
+                        {issue.department && (
+                          <span className="truncate text-[11px] font-medium text-[#17231E]">
+                            · {issue.department.name}
+                          </span>
+                        )}
+                      </div>
                       <span>{new Date(issue.created_at).toLocaleDateString()}</span>
                     </div>
                   </Link>
                 ))}
               </div>
-
-              <div className="flex flex-wrap gap-3">
-                <Link
-                  to="/explore"
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#176B4D] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#124C3A]"
-                >
-                  Open Full Issue Explorer
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-                <Link
-                  to="/map"
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#E5EBE7] bg-white px-4 py-2.5 text-sm font-medium text-[#17231E] hover:bg-[#F8FAF9]"
-                >
-                  <MapPin className="h-4 w-4 text-[#176B4D]" />
-                  Full Map
-                </Link>
-              </div>
             </div>
 
             <div className="lg:col-span-7">
-              <MapPanel issues={issues} height="480px" />
+              <div className="overflow-hidden rounded-xl border border-[#E5EBE7] bg-[#F8FAF9] shadow-sm">
+                <div className="flex items-center justify-between border-b border-[#E5EBE7] bg-white px-4 py-2.5 text-xs text-[#68766F]">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#17231E]">
+                    <MapPin className="h-3.5 w-3.5 text-[#176B4D]" />
+                    Live Public Issue Map
+                  </span>
+                  <span>{issues.length} mapped report(s)</span>
+                </div>
+                <MapPanel issues={issues} height="430px" />
+              </div>
             </div>
           </div>
         </div>
@@ -371,6 +481,113 @@ export function HomePage() {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Interactive Department & Field Service Slideshow */}
+          <div
+            className="mt-8 border-t border-[#E5EBE7] pt-8"
+            onMouseEnter={() => setSlidePaused(true)}
+            onMouseLeave={() => setSlidePaused(false)}
+          >
+            {(() => {
+              const activeSlide = SERVICE_SLIDES[slideIdx];
+              return (
+                <div className="overflow-hidden rounded-xl border border-[#E5EBE7] bg-[#F8FAF9]">
+                  <div className="grid grid-cols-1 lg:grid-cols-12">
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#17231E]/5 lg:col-span-7 lg:aspect-auto lg:h-80">
+                      <img
+                        src={activeSlide.img.url}
+                        alt={activeSlide.img.alt}
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#176B4D] shadow-xs">
+                        <Building2 className="h-3.5 w-3.5" />
+                        <span>{activeSlide.routing}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col justify-between p-6 lg:col-span-5">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex rounded-full bg-[#E8F1EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#176B4D]">
+                            {activeSlide.badge}
+                          </span>
+                          <span className="font-mono text-xs text-[#68766F]">
+                            0{slideIdx + 1} / 0{SERVICE_SLIDES.length}
+                          </span>
+                        </div>
+                        <h3 className="mt-3 text-xl font-bold tracking-tight text-[#17231E]">
+                          {activeSlide.title}
+                        </h3>
+                        <p className="mt-2.5 text-sm leading-relaxed text-[#68766F]">
+                          {activeSlide.desc}
+                        </p>
+                      </div>
+
+                      <div className="mt-6 space-y-4">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <Link
+                            to="/departments"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B4D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#124C3A]"
+                          >
+                            View Department Services
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                          <Link
+                            to="/report"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-3.5 py-2 text-xs font-semibold text-[#17231E] hover:bg-[#F8FAF9]"
+                          >
+                            Report Issue
+                          </Link>
+                        </div>
+
+                        <div className="flex items-center justify-between border-t border-[#E5EBE7] pt-3">
+                          <div className="flex items-center gap-1.5">
+                            {SERVICE_SLIDES.map((s, idx) => (
+                              <button
+                                key={s.badge}
+                                type="button"
+                                aria-label={`Show slide ${idx + 1}: ${s.title}`}
+                                onClick={() => setSlideIdx(idx)}
+                                className={`h-2 rounded-full transition-all ${
+                                  idx === slideIdx
+                                    ? 'w-6 bg-[#176B4D]'
+                                    : 'w-2 bg-[#E5EBE7] hover:bg-[#176B4D]/40'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label="Previous service slide"
+                              onClick={() =>
+                                setSlideIdx(
+                                  (prev) => (prev - 1 + SERVICE_SLIDES.length) % SERVICE_SLIDES.length,
+                                )
+                              }
+                              className="rounded-lg border border-[#E5EBE7] bg-white p-1.5 text-[#17231E] hover:bg-[#E8F1EC] hover:text-[#176B4D]"
+                            >
+                              <ChevronLeft className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Next service slide"
+                              onClick={() =>
+                                setSlideIdx((prev) => (prev + 1) % SERVICE_SLIDES.length)
+                              }
+                              className="rounded-lg border border-[#E5EBE7] bg-white p-1.5 text-[#17231E] hover:bg-[#E8F1EC] hover:text-[#176B4D]"
+                            >
+                              <ChevronRight className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </section>

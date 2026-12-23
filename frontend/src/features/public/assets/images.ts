@@ -5,8 +5,12 @@ export interface CivicImageAsset {
 
 export const CIVIC_IMAGES: Record<string, CivicImageAsset> = {
   heroCity: {
-    url: '/images/civic/public-infrastructure.jpg',
-    alt: 'Indian urban street and municipal civic infrastructure',
+    url: '/images/civic/indian-street-hero.jpg',
+    alt: 'Sunlit Indian urban avenue with paved walkways, trees, and modern streetlights',
+  },
+  assistantAvatar: {
+    url: '/images/civic/civic-assistant-avatar.jpg',
+    alt: 'CivicFix Assistant avatar',
   },
   roadDamage: {
     url: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=900&q=80',
@@ -33,8 +37,8 @@ export const CIVIC_IMAGES: Record<string, CivicImageAsset> = {
     alt: 'Public park bench, pedestrian walkway, and municipal civic plaza',
   },
   communityCitizens: {
-    url: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&q=80',
-    alt: 'Community members collaborating in a neighborhood',
+    url: '/images/civic/civic-community-collab.jpg',
+    alt: 'Indian municipal field engineers and citizens inspecting a newly repaired neighborhood street',
   },
   communityVolunteers: {
     url: 'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=900&q=80',

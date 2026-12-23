@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Bot,
   ChevronDown,
   Globe,
   Loader2,
@@ -434,9 +433,11 @@ export function CivicChatbotWidget() {
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-[#E5EBE7] bg-[#176B4D] px-3.5 py-2.5 text-white sm:px-4 sm:py-3">
             <div className="flex min-w-0 items-center gap-2">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 sm:h-8 sm:w-8">
-                <Bot className="h-4 w-4 text-white" />
-              </div>
+              <img
+                src="/images/civic/civic-assistant-avatar.jpg"
+                alt="CivicFix Assistant"
+                className="h-7 w-7 shrink-0 rounded-full border border-white/30 object-cover sm:h-8 sm:w-8"
+              />
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold">
                   <span className="sm:hidden">CivicFix AI</span>
@@ -542,9 +543,11 @@ export function CivicChatbotWidget() {
                 }`}
               >
                 {msg.role === 'assistant' ? (
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#176B4D]/20 bg-[#E8F1EC] text-[#176B4D]">
-                    <Bot className="h-3.5 w-3.5" />
-                  </div>
+                  <img
+                    src="/images/civic/civic-assistant-avatar.jpg"
+                    alt="CivicFix Assistant"
+                    className="h-7 w-7 shrink-0 rounded-full border border-[#176B4D]/25 object-cover"
+                  />
                 ) : profile?.avatar_url ? (
                   <img
                     src={profile.avatar_url}
@@ -709,9 +712,11 @@ export function CivicChatbotWidget() {
 
             {loading && (
               <div className="flex items-end gap-2">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#176B4D]/20 bg-[#E8F1EC] text-[#176B4D]">
-                  <Bot className="h-3.5 w-3.5" />
-                </div>
+                <img
+                  src="/images/civic/civic-assistant-avatar.jpg"
+                  alt="CivicFix Assistant"
+                  className="h-7 w-7 shrink-0 rounded-full border border-[#176B4D]/25 object-cover"
+                />
                 <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-bl-xs border border-[#E5EBE7] bg-white px-3.5 py-2 text-xs text-[#68766F]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#176B4D]/60" />
                   <span>Thinking...</span>
