@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import { CivicChatbotWidget } from '@/components/chat/CivicChatbotWidget';
@@ -14,9 +14,10 @@ import {
 import { getDashboardPath, useAuthStore } from '@/store/authStore';
 import { api } from '@/lib/api';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { RoleLayout } from '@/components/layout/RoleLayout';
+import { CitizenOrPublicLayout, RoleLayout } from '@/components/layout/RoleLayout';
 import { PublicLayout } from '@/features/public/components/PublicLayout';
-import { WorkerWorkspaceLayout } from '@/features/worker/components/WorkerWorkspaceLayout';
+import { CitizenLayout } from '@/features/citizen/components/CitizenLayout';
+import { WorkerLayout } from '@/features/worker/components/WorkerLayout';
 import { HomePage } from '@/features/public/pages/HomePage';
 import { AboutPage } from '@/features/public/pages/AboutPage';
 import { DepartmentsPage } from '@/features/public/pages/DepartmentsPage';
@@ -72,14 +73,6 @@ const queryClient = new QueryClient({
     },
   },
 });
-
-function WebsiteContainerLayout() {
-  return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <Outlet />
-    </div>
-  );
-}
 
 function ProtectedRoute({
   children,
@@ -252,25 +245,9 @@ export function App() {
           {/* Public Website Routes */}
           <Route element={<PublicLayout />}>
             <Route path="/" element={<HomePage />} />
-            <Route
-              path="/explore"
-              element={
-                <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-                  <PublicExplorePage />
-                </div>
-              }
-            />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/departments" element={<DepartmentsPage />} />
             <Route path="/how-it-works" element={<HowItWorksPage />} />
-            <Route
-              path="/issues"
-              element={
-                <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-                  <PublicExplorePage />
-                </div>
-              }
-            />
             <Route path="/issues/:id" element={<IssueDetailPage />} />
             <Route path="/map" element={<FullMapPage />} />
             <Route path="/community" element={<CommunityPage />} />
@@ -306,62 +283,68 @@ export function App() {
             />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<LoginPage />} />
-
-            {/* Citizen Website Routes */}
-            <Route element={<WebsiteContainerLayout />}>
-              <Route
-                path="/my-reports"
-                element={
-                  <ProtectedRoute allowedRoles={['citizen']}>
-                    <DashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute allowedRoles={['citizen']}>
-                    <DashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/citizen/dashboard"
-                element={
-                  <ProtectedRoute allowedRoles={['citizen']}>
-                    <DashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/report"
-                element={
-                  <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
-                    <ReportIssuePage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/citizen/report/new"
-                element={
-                  <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
-                    <ReportIssuePage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/track"
-                element={
-                  <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
-                    <TrackReportPage />
-                  </ProtectedRoute>
-                }
-              />
-            </Route>
           </Route>
 
-          {/* Field Worker Workspace Routes */}
-          <Route element={<WorkerWorkspaceLayout />}>
+          {/* Role-Aware Public Exploration Routes */}
+          <Route element={<CitizenOrPublicLayout />}>
+            <Route path="/explore" element={<PublicExplorePage />} />
+            <Route path="/issues" element={<PublicExplorePage />} />
+          </Route>
+
+          {/* Citizen Website Routes */}
+          <Route element={<CitizenLayout />}>
+            <Route
+              path="/my-reports"
+              element={
+                <ProtectedRoute allowedRoles={['citizen']}>
+                  <DashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['citizen']}>
+                  <Navigate to="/my-reports" replace />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/citizen/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['citizen']}>
+                  <Navigate to="/my-reports" replace />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/report"
+              element={
+                <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
+                  <ReportIssuePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/citizen/report/new"
+              element={
+                <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
+                  <ReportIssuePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/track"
+              element={
+                <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
+                  <TrackReportPage />
+                </ProtectedRoute>
+              }
+            />
+          </Route>
+
+          {/* Field Worker Website Routes */}
+          <Route element={<WorkerLayout />}>
             <Route
               path="/worker"
               element={
@@ -372,6 +355,14 @@ export function App() {
             />
             <Route
               path="/worker/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
+                  <Navigate to="/worker" replace />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/worker/coordination"
               element={
                 <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
                   <WorkerDashboardPage />
