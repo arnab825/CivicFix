@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Bell,
+  FilePlus2,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -100,13 +101,16 @@ export function PublicNavbar() {
           ))}
         </nav>
 
-        {/* Right: Auth / CTA */}
-        <div className="hidden items-center gap-3 lg:flex">
+        {/* Right: Profile / Auth / CTA + Mobile Menu */}
+        <div className="flex items-center gap-2.5">
           {profile ? (
             <div className="relative" ref={userMenuRef}>
               <button
                 type="button"
-                onClick={() => setUserMenuOpen((prev) => !prev)}
+                onClick={() => {
+                  setMobileOpen(false);
+                  setUserMenuOpen((prev) => !prev);
+                }}
                 aria-label={`${profile.full_name} account menu`}
                 title={profile.full_name}
                 aria-expanded={userMenuOpen}
@@ -130,7 +134,7 @@ export function PublicNavbar() {
               {userMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-2 w-60 rounded-xl border border-[#E5EBE7] bg-white py-1.5 shadow-lg"
+                  className="absolute right-0 z-50 mt-2 w-60 max-h-[calc(100vh-5rem)] overflow-y-auto rounded-xl border border-[#E5EBE7] bg-white py-1.5 shadow-lg"
                 >
                   <div className="flex items-center gap-2.5 border-b border-[#E5EBE7] px-3.5 py-2.5">
                     {profile.avatar_url ? (
@@ -159,7 +163,7 @@ export function PublicNavbar() {
                         role="menuitem"
                         onClick={() => setUserMenuOpen(false)}
                         className={({ isActive }) =>
-                          `flex items-center gap-2 px-3.5 py-2 text-sm ${
+                          `flex items-center gap-2.5 px-3.5 py-2 text-sm ${
                             isActive
                               ? 'bg-[#E8F1EC] font-medium text-[#176B4D]'
                               : 'text-[#17231E] hover:bg-[#F8FAF9]'
@@ -170,11 +174,26 @@ export function PublicNavbar() {
                         My Reports
                       </NavLink>
                       <NavLink
+                        to="/report"
+                        role="menuitem"
+                        onClick={() => setUserMenuOpen(false)}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2.5 px-3.5 py-2 text-sm ${
+                            isActive
+                              ? 'bg-[#E8F1EC] font-medium text-[#176B4D]'
+                              : 'text-[#17231E] hover:bg-[#F8FAF9]'
+                          }`
+                        }
+                      >
+                        <FilePlus2 className="h-4 w-4 text-[#68766F]" />
+                        Report an Issue
+                      </NavLink>
+                      <NavLink
                         to="/track"
                         role="menuitem"
                         onClick={() => setUserMenuOpen(false)}
                         className={({ isActive }) =>
-                          `flex items-center gap-2 px-3.5 py-2 text-sm ${
+                          `flex items-center gap-2.5 px-3.5 py-2 text-sm ${
                             isActive
                               ? 'bg-[#E8F1EC] font-medium text-[#176B4D]'
                               : 'text-[#17231E] hover:bg-[#F8FAF9]'
@@ -190,10 +209,10 @@ export function PublicNavbar() {
                       to={dashboardPath}
                       role="menuitem"
                       onClick={() => setUserMenuOpen(false)}
-                      className="flex items-center gap-2 px-3.5 py-2 text-sm text-[#17231E] hover:bg-[#F8FAF9]"
+                      className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-[#17231E] hover:bg-[#F8FAF9]"
                     >
                       <LayoutDashboard className="h-4 w-4 text-[#68766F]" />
-                      {profile.role === 'administrator' ? 'Admin Console' : 'My Work'}
+                      {profile.role === 'administrator' ? 'Admin Console' : 'My Assignments'}
                     </Link>
                   )}
                   <NavLink
@@ -201,7 +220,7 @@ export function PublicNavbar() {
                     role="menuitem"
                     onClick={() => setUserMenuOpen(false)}
                     className={({ isActive }) =>
-                      `flex items-center gap-2 px-3.5 py-2 text-sm ${
+                      `flex items-center gap-2.5 px-3.5 py-2 text-sm ${
                         isActive
                           ? 'bg-[#E8F1EC] font-medium text-[#176B4D]'
                           : 'text-[#17231E] hover:bg-[#F8FAF9]'
@@ -216,7 +235,7 @@ export function PublicNavbar() {
                     role="menuitem"
                     onClick={() => setUserMenuOpen(false)}
                     className={({ isActive }) =>
-                      `flex items-center gap-2 px-3.5 py-2 text-sm ${
+                      `flex items-center gap-2.5 px-3.5 py-2 text-sm ${
                         isActive
                           ? 'bg-[#E8F1EC] font-medium text-[#176B4D]'
                           : 'text-[#17231E] hover:bg-[#F8FAF9]'
@@ -234,7 +253,7 @@ export function PublicNavbar() {
                       setUserMenuOpen(false);
                       handleSignOut();
                     }}
-                    className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-sm text-[#D94B4B] hover:bg-red-50"
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-[#D94B4B] hover:bg-red-50"
                   >
                     <LogOut className="h-4 w-4" />
                     Sign Out
@@ -245,43 +264,47 @@ export function PublicNavbar() {
           ) : (
             <Link
               to="/login"
-              className="rounded-lg px-3.5 py-2 text-sm font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+              className="hidden rounded-lg px-3.5 py-2 text-sm font-medium text-[#17231E] hover:bg-[#F8FAF9] lg:inline-flex"
             >
               Sign In
             </Link>
           )}
+
           {(!profile || profile.role === 'citizen') ? (
             <Link
               to="/report"
-              className="rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2E8B68]"
+              className="hidden rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2E8B68] lg:inline-flex"
             >
               Report an Issue
             </Link>
           ) : (
             <Link
               to={dashboardPath}
-              className="rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2E8B68]"
+              className="hidden rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2E8B68] lg:inline-flex"
             >
               {profile.role === 'administrator' ? 'Admin Console' : 'My Assignments'}
             </Link>
           )}
-        </div>
 
-        {/* Mobile menu button */}
-        <button
-          type="button"
-          onClick={() => setMobileOpen(!mobileOpen)}
-          aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-          className="rounded-lg p-2 text-[#68766F] hover:bg-[#F8FAF9] lg:hidden"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+          {/* Mobile menu button */}
+          <button
+            type="button"
+            onClick={() => {
+              setUserMenuOpen(false);
+              setMobileOpen(!mobileOpen);
+            }}
+            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+            className="rounded-lg p-2 text-[#68766F] hover:bg-[#F8FAF9] lg:hidden"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
-      {/* Mobile Dropdown */}
+      {/* Mobile Navigation Drawer */}
       {mobileOpen && (
-        <div className="border-t border-[#E5EBE7] bg-white px-4 py-4 lg:hidden">
-          <nav className="flex flex-col space-y-2" aria-label="Mobile navigation">
+        <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-[#E5EBE7] bg-white px-4 py-4 lg:hidden">
+          <nav className="flex flex-col space-y-1.5" aria-label="Mobile navigation">
             {NAV_LINKS.map((item) =>
               item.to.startsWith('/#') ? (
                 <a
@@ -309,61 +332,7 @@ export function PublicNavbar() {
               )
             )}
             <div className="mt-2 flex flex-col gap-2 border-t border-[#E5EBE7] pt-3">
-              {profile ? (
-                <>
-                  <div className="rounded-lg bg-[#F8FAF9] px-3 py-2">
-                    <p className="text-sm font-semibold text-[#17231E]">{profile.full_name}</p>
-                    <p className="text-xs text-[#68766F]">{roleLabel}</p>
-                  </div>
-                  {profile.role === 'citizen' ? (
-                    <>
-                      <Link
-                        to="/my-reports"
-                        onClick={() => setMobileOpen(false)}
-                        className="rounded-lg border border-[#E5EBE7] px-4 py-2 text-center text-sm font-medium text-[#17231E]"
-                      >
-                        My Reports
-                      </Link>
-                      <Link
-                        to="/track"
-                        onClick={() => setMobileOpen(false)}
-                        className="rounded-lg border border-[#E5EBE7] px-4 py-2 text-center text-sm font-medium text-[#17231E]"
-                      >
-                        Track Issues
-                      </Link>
-                    </>
-                  ) : (
-                    <Link
-                      to={dashboardPath}
-                      onClick={() => setMobileOpen(false)}
-                      className="rounded-lg border border-[#E5EBE7] px-4 py-2 text-center text-sm font-medium text-[#17231E]"
-                    >
-                      {profile.role === 'administrator' ? 'Admin Console' : 'My Work'}
-                    </Link>
-                  )}
-                  <Link
-                    to="/notifications"
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-lg border border-[#E5EBE7] px-4 py-2 text-center text-sm font-medium text-[#17231E]"
-                  >
-                    Notifications
-                  </Link>
-                  <Link
-                    to="/profile"
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-lg border border-[#E5EBE7] px-4 py-2 text-center text-sm font-medium text-[#17231E]"
-                  >
-                    My Profile
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    className="rounded-lg px-4 py-2 text-sm font-medium text-[#D94B4B]"
-                  >
-                    Sign Out
-                  </button>
-                </>
-              ) : (
+              {!profile && (
                 <Link
                   to="/login"
                   onClick={() => setMobileOpen(false)}
