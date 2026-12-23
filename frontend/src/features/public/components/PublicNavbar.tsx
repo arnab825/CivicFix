@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Bell,
-  ChevronDown,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -108,36 +107,50 @@ export function PublicNavbar() {
               <button
                 type="button"
                 onClick={() => setUserMenuOpen((prev) => !prev)}
+                aria-label={`${profile.full_name} account menu`}
+                title={profile.full_name}
                 aria-expanded={userMenuOpen}
                 aria-haspopup="menu"
-                className="flex items-center gap-2 rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-sm font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+                className="flex items-center justify-center rounded-full border border-[#E5EBE7] bg-white p-0.5 transition-colors hover:border-[#176B4D] focus:outline-none focus:ring-2 focus:ring-[#176B4D]/25"
               >
                 {profile.avatar_url ? (
                   <img
                     src={profile.avatar_url}
                     alt={profile.full_name}
                     referrerPolicy="no-referrer"
-                    className="h-6 w-6 rounded-full object-cover"
+                    className="h-8 w-8 rounded-full object-cover"
                   />
                 ) : (
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E8F1EC] text-xs font-semibold text-[#176B4D]">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E8F1EC] text-xs font-semibold text-[#176B4D]">
                     {profile.full_name.charAt(0).toUpperCase()}
                   </span>
                 )}
-                <span className="max-w-[120px] truncate">{profile.full_name}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-[#68766F]" />
               </button>
 
               {userMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-2 w-56 rounded-xl border border-[#E5EBE7] bg-white py-1.5 shadow-lg"
+                  className="absolute right-0 mt-2 w-60 rounded-xl border border-[#E5EBE7] bg-white py-1.5 shadow-lg"
                 >
-                  <div className="border-b border-[#E5EBE7] px-3.5 py-2">
-                    <p className="truncate text-sm font-semibold text-[#17231E]">
-                      {profile.full_name}
-                    </p>
-                    <p className="truncate text-xs text-[#68766F]">{roleLabel}</p>
+                  <div className="flex items-center gap-2.5 border-b border-[#E5EBE7] px-3.5 py-2.5">
+                    {profile.avatar_url ? (
+                      <img
+                        src={profile.avatar_url}
+                        alt={profile.full_name}
+                        referrerPolicy="no-referrer"
+                        className="h-9 w-9 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F1EC] text-sm font-semibold text-[#176B4D]">
+                        {profile.full_name.charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#17231E]">
+                        {profile.full_name}
+                      </p>
+                      <p className="truncate text-xs text-[#68766F]">{roleLabel}</p>
+                    </div>
                   </div>
                   {profile.role === 'citizen' ? (
                     <>
