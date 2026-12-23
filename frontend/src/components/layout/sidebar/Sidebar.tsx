@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Profile } from '@/types';
 import type { SidebarSectionConfig } from './types';
 import { SidebarItem } from './SidebarItem';
@@ -12,7 +12,7 @@ interface SidebarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   profile: Profile | null;
-  onSignOut: () => void;
+  onSignOut?: () => void;
 }
 
 export function Sidebar({
@@ -22,7 +22,6 @@ export function Sidebar({
   collapsed,
   onToggleCollapse,
   profile,
-  onSignOut,
 }: SidebarProps) {
   return (
     <aside
@@ -63,7 +62,7 @@ export function Sidebar({
       </div>
 
       {/* Navigation Links */}
-      <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3" aria-label="Sidebar navigation">
+      <nav className="min-h-0 space-y-4 overflow-y-auto px-2.5 py-3" aria-label="Sidebar navigation">
         {sections.map((section, idx) => (
           <div key={section.title ?? `section-${idx}`} className="space-y-0.5">
             {section.title && !collapsed && (
@@ -93,39 +92,25 @@ export function Sidebar({
         )}
 
         {profile ? (
-          <div className="space-y-1.5">
-            <Link
-              to="/profile"
-              title={profile.full_name}
-              className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-[#F4F7F5] ${
-                collapsed ? 'justify-center px-1' : ''
-              }`}
-            >
-              <UserAvatar profile={profile} size="sm" />
-              {!collapsed && (
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[#17231E]">
-                    {profile.full_name}
-                  </p>
-                  <p className="truncate text-[11px] capitalize text-[#68766F]">
-                    {profile.role.replace('_', ' ')}
-                  </p>
-                </div>
-              )}
-            </Link>
-            <button
-              type="button"
-              onClick={onSignOut}
-              title="Sign Out"
-              aria-label="Sign Out"
-              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#D94B4B] transition-colors hover:bg-red-50 ${
-                collapsed ? 'justify-center px-2' : ''
-              }`}
-            >
-              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {!collapsed && <span>Sign Out</span>}
-            </button>
-          </div>
+          <Link
+            to="/profile"
+            title={profile.full_name}
+            className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-[#F4F7F5] ${
+              collapsed ? 'justify-center px-1' : ''
+            }`}
+          >
+            <UserAvatar profile={profile} size="sm" />
+            {!collapsed && (
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-[#17231E]">
+                  {profile.full_name}
+                </p>
+                <p className="truncate text-[11px] capitalize text-[#68766F]">
+                  {profile.role.replace('_', ' ')}
+                </p>
+              </div>
+            )}
+          </Link>
         ) : (
           <Link
             to="/login"

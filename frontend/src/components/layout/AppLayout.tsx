@@ -115,28 +115,29 @@ export function AppLayout() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between border-b border-[#E5EBE7] bg-white px-4 lg:px-7">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#E5EBE7] bg-white px-3 sm:px-4 lg:px-7">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
-              className="rounded-lg p-1.5 text-[#68766F] hover:bg-[#F4F7F5] md:hidden"
+              className="shrink-0 rounded-lg p-1.5 text-[#68766F] hover:bg-[#F4F7F5] md:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <span className="truncate text-sm font-semibold text-[#17231E]">
-                Municipal Admin Console
+                <span className="sm:hidden">Admin Console</span>
+                <span className="hidden sm:inline">Municipal Admin Console</span>
               </span>
-              <span className="hidden items-center gap-1 rounded-full bg-[#E8F1EC] px-2 py-0.5 text-[11px] font-medium text-[#176B4D] sm:inline-flex">
+              <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[#E8F1EC] px-2 py-0.5 text-[11px] font-medium text-[#176B4D] sm:inline-flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#176B4D]" />
                 Operations
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <NotificationBell />
             {isAdmin && (
               <Link

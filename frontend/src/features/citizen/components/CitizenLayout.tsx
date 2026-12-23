@@ -1,34 +1,17 @@
-import { useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
 import {
   Bell,
   Compass,
   FilePlus2,
   FileText,
   Home,
-  Menu,
   SearchCheck,
   User,
 } from 'lucide-react';
-import { useAuthStore } from '@/store/authStore';
-import { useOnlinePresence } from '@/hooks/useOnlinePresence';
 import { useNotifications } from '@/hooks/useNotifications';
-import { Sidebar } from '@/components/layout/sidebar/Sidebar';
-import { MobileNavigationDrawer } from '@/components/layout/sidebar/MobileNavigationDrawer';
+import { WebsiteSidebarLayout } from '@/components/layout/sidebar/WebsiteSidebarLayout';
 import type { SidebarSectionConfig } from '@/components/layout/sidebar/types';
 
-/**
- * Clean website-style layout with a persistent left sidebar for citizens.
- * Renders the selected page directly without dashboard topbars or KPI clutter.
- */
 export function CitizenLayout() {
-  useOnlinePresence();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth >= 768 && window.innerWidth < 1024,
-  );
-  const { profile, signOut } = useAuthStore();
-  const navigate = useNavigate();
   const { unreadCount } = useNotifications();
 
   const sections: SidebarSectionConfig[] = [
@@ -45,54 +28,12 @@ export function CitizenLayout() {
     },
   ];
 
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/');
-  };
-
   return (
-    <div className="flex min-h-screen w-full overflow-x-clip bg-white text-[#17231E]">
-      <Sidebar
-        brandTo="/"
-        brandSubtitle="Citizen Services"
-        sections={sections}
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((prev) => !prev)}
-        profile={profile}
-        onSignOut={() => void handleSignOut()}
-      />
-
-      <MobileNavigationDrawer
-        open={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-        brandTo="/"
-        brandSubtitle="Citizen Services"
-        sections={sections}
-        profile={profile}
-        onSignOut={() => void handleSignOut()}
-      />
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#E5EBE7] bg-white px-4 md:hidden">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation"
-              aria-expanded={mobileOpen}
-              className="rounded-lg p-1.5 text-[#68766F] hover:bg-[#F4F7F5] hover:text-[#17231E]"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <span className="text-sm font-semibold text-[#17231E]">CivicFix</span>
-          </div>
-        </header>
-
-        <main className="min-w-0 flex-1 bg-white px-5 py-6 sm:px-8 lg:px-10">
-          <Outlet />
-        </main>
-      </div>
-    </div>
+    <WebsiteSidebarLayout
+      brandTo="/"
+      brandSubtitle="Citizen Services"
+      roleLabel="Citizen Account"
+      sections={sections}
+    />
   );
 }
-

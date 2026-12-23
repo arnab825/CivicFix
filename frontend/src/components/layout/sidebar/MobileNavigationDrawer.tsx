@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { LogOut, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { Profile } from '@/types';
 import type { SidebarSectionConfig } from './types';
 import { SidebarItem } from './SidebarItem';
@@ -13,7 +13,7 @@ interface MobileNavigationDrawerProps {
   brandSubtitle: string;
   sections: SidebarSectionConfig[];
   profile: Profile | null;
-  onSignOut: () => void;
+  onSignOut?: () => void;
 }
 
 export function MobileNavigationDrawer({
@@ -23,7 +23,6 @@ export function MobileNavigationDrawer({
   brandSubtitle,
   sections,
   profile,
-  onSignOut,
 }: MobileNavigationDrawerProps) {
   useEffect(() => {
     if (!open) return;
@@ -77,7 +76,7 @@ export function MobileNavigationDrawer({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-3" aria-label="Mobile sidebar navigation">
+        <nav className="min-h-0 space-y-4 overflow-y-auto px-3 py-3" aria-label="Mobile sidebar navigation">
           {sections.map((section, idx) => (
             <div key={section.title ?? `m-section-${idx}`} className="space-y-0.5">
               {section.title && (
@@ -93,7 +92,7 @@ export function MobileNavigationDrawer({
         </nav>
 
         {profile && (
-          <div className="shrink-0 space-y-1.5 border-t border-[#E5EBE7] p-3">
+          <div className="shrink-0 border-t border-[#E5EBE7] p-3">
             <Link
               to="/profile"
               onClick={onClose}
@@ -107,17 +106,6 @@ export function MobileNavigationDrawer({
                 </p>
               </div>
             </Link>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onSignOut();
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#D94B4B] hover:bg-red-50"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign Out
-            </button>
           </div>
         )}
       </aside>
