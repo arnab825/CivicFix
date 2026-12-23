@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { ChevronDown, LayoutDashboard, LogOut, Menu, User, X } from 'lucide-react';
-import { useAuthStore } from '@/store/authStore';
+import {
+  Bell,
+  ChevronDown,
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  SearchCheck,
+  User,
+  X,
+} from 'lucide-react';
+import { getDashboardPath, useAuthStore } from '@/store/authStore';
 
 const NAV_LINKS = [
   { label: 'Home', to: '/' },
@@ -25,16 +35,27 @@ export function PublicNavbar() {
         setUserMenuOpen(false);
       }
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setUserMenuOpen(false);
+        setMobileOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
   }, []);
 
-  const dashboardPath =
+  const dashboardPath = getDashboardPath(profile?.role);
+  const roleLabel =
     profile?.role === 'administrator'
-      ? '/admin'
+      ? 'Administrator'
       : profile?.role === 'field_worker'
-        ? '/worker'
-        : '/dashboard';
+        ? 'Field Worker'
+        : 'Citizen Account';
 
   const handleSignOut = async () => {
     await signOut();
@@ -87,6 +108,8 @@ export function PublicNavbar() {
               <button
                 type="button"
                 onClick={() => setUserMenuOpen((prev) => !prev)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
                 className="flex items-center gap-2 rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-sm font-medium text-[#17231E] hover:bg-[#F8FAF9]"
               >
                 {profile.avatar_url ? (
@@ -106,26 +129,94 @@ export function PublicNavbar() {
               </button>
 
               {userMenuOpen && (
-                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-[#E5EBE7] bg-white py-1.5 shadow-lg">
-                  <Link
-                    to={dashboardPath}
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-56 rounded-xl border border-[#E5EBE7] bg-white py-1.5 shadow-lg"
+                >
+                  <div className="border-b border-[#E5EBE7] px-3.5 py-2">
+                    <p className="truncate text-sm font-semibold text-[#17231E]">
+                      {profile.full_name}
+                    </p>
+                    <p className="truncate text-xs text-[#68766F]">{roleLabel}</p>
+                  </div>
+                  {profile.role === 'citizen' ? (
+                    <>
+                      <NavLink
+                        to="/my-reports"
+                        role="menuitem"
+                        onClick={() => setUserMenuOpen(false)}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2 px-3.5 py-2 text-sm ${
+                            isActive
+                              ? 'bg-[#E8F1EC] font-medium text-[#176B4D]'
+                              : 'text-[#17231E] hover:bg-[#F8FAF9]'
+                          }`
+                        }
+                      >
+                        <FileText className="h-4 w-4 text-[#68766F]" />
+                        My Reports
+                      </NavLink>
+                      <NavLink
+                        to="/track"
+                        role="menuitem"
+                        onClick={() => setUserMenuOpen(false)}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2 px-3.5 py-2 text-sm ${
+                            isActive
+                              ? 'bg-[#E8F1EC] font-medium text-[#176B4D]'
+                              : 'text-[#17231E] hover:bg-[#F8FAF9]'
+                          }`
+                        }
+                      >
+                        <SearchCheck className="h-4 w-4 text-[#68766F]" />
+                        Track Issues
+                      </NavLink>
+                    </>
+                  ) : (
+                    <Link
+                      to={dashboardPath}
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="flex items-center gap-2 px-3.5 py-2 text-sm text-[#17231E] hover:bg-[#F8FAF9]"
+                    >
+                      <LayoutDashboard className="h-4 w-4 text-[#68766F]" />
+                      {profile.role === 'administrator' ? 'Admin Console' : 'My Work'}
+                    </Link>
+                  )}
+                  <NavLink
+                    to="/notifications"
+                    role="menuitem"
                     onClick={() => setUserMenuOpen(false)}
-                    className="flex items-center gap-2 px-3.5 py-2 text-sm text-[#17231E] hover:bg-[#F8FAF9]"
+                    className={({ isActive }) =>
+                      `flex items-center gap-2 px-3.5 py-2 text-sm ${
+                        isActive
+                          ? 'bg-[#E8F1EC] font-medium text-[#176B4D]'
+                          : 'text-[#17231E] hover:bg-[#F8FAF9]'
+                      }`
+                    }
                   >
-                    <LayoutDashboard className="h-4 w-4 text-[#68766F]" />
-                    Dashboard
-                  </Link>
-                  <Link
+                    <Bell className="h-4 w-4 text-[#68766F]" />
+                    Notifications
+                  </NavLink>
+                  <NavLink
                     to="/profile"
+                    role="menuitem"
                     onClick={() => setUserMenuOpen(false)}
-                    className="flex items-center gap-2 px-3.5 py-2 text-sm text-[#17231E] hover:bg-[#F8FAF9]"
+                    className={({ isActive }) =>
+                      `flex items-center gap-2 px-3.5 py-2 text-sm ${
+                        isActive
+                          ? 'bg-[#E8F1EC] font-medium text-[#176B4D]'
+                          : 'text-[#17231E] hover:bg-[#F8FAF9]'
+                      }`
+                    }
                   >
                     <User className="h-4 w-4 text-[#68766F]" />
                     My Profile
-                  </Link>
+                  </NavLink>
                   <div className="my-1 border-t border-[#E5EBE7]" />
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => {
                       setUserMenuOpen(false);
                       handleSignOut();
@@ -207,12 +298,49 @@ export function PublicNavbar() {
             <div className="mt-2 flex flex-col gap-2 border-t border-[#E5EBE7] pt-3">
               {profile ? (
                 <>
+                  <div className="rounded-lg bg-[#F8FAF9] px-3 py-2">
+                    <p className="text-sm font-semibold text-[#17231E]">{profile.full_name}</p>
+                    <p className="text-xs text-[#68766F]">{roleLabel}</p>
+                  </div>
+                  {profile.role === 'citizen' ? (
+                    <>
+                      <Link
+                        to="/my-reports"
+                        onClick={() => setMobileOpen(false)}
+                        className="rounded-lg border border-[#E5EBE7] px-4 py-2 text-center text-sm font-medium text-[#17231E]"
+                      >
+                        My Reports
+                      </Link>
+                      <Link
+                        to="/track"
+                        onClick={() => setMobileOpen(false)}
+                        className="rounded-lg border border-[#E5EBE7] px-4 py-2 text-center text-sm font-medium text-[#17231E]"
+                      >
+                        Track Issues
+                      </Link>
+                    </>
+                  ) : (
+                    <Link
+                      to={dashboardPath}
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg border border-[#E5EBE7] px-4 py-2 text-center text-sm font-medium text-[#17231E]"
+                    >
+                      {profile.role === 'administrator' ? 'Admin Console' : 'My Work'}
+                    </Link>
+                  )}
                   <Link
-                    to={dashboardPath}
+                    to="/notifications"
                     onClick={() => setMobileOpen(false)}
                     className="rounded-lg border border-[#E5EBE7] px-4 py-2 text-center text-sm font-medium text-[#17231E]"
                   >
-                    Go to Dashboard
+                    Notifications
+                  </Link>
+                  <Link
+                    to="/profile"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg border border-[#E5EBE7] px-4 py-2 text-center text-sm font-medium text-[#17231E]"
+                  >
+                    My Profile
                   </Link>
                   <button
                     type="button"

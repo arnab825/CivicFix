@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
+  BarChart3,
   Building2,
   CheckCircle2,
   Clock,
@@ -14,10 +16,13 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  TrendingUp,
   UserPlus,
   Wrench,
 } from 'lucide-react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -32,7 +37,7 @@ import { StatCard } from '@/components/ui/StatCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PriorityBadge } from '@/components/ui/PriorityBadge';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
-import type { IssueSeverity, IssueStatus } from '@/types';
+import type { Department, IssueSeverity, IssueStatus } from '@/types';
 
 interface GovDashboardData {
   kpis: {
@@ -77,10 +82,46 @@ interface GovDashboardData {
   recent_activity: { id: string; action: string; entity_type: string; created_at: string }[];
 }
 
+interface AnalyticsMonitoringData {
+  performance: {
+    resolved_count: number;
+    avg_hours: number | null;
+    median_hours: number | null;
+    fastest_hours: number | null;
+    longest_hours: number | null;
+    resolution_rate: number;
+    overdue_count: number;
+  };
+  by_category: { category: string; count: number }[];
+  by_status: { status: string; count: number }[];
+  monthly_trends: { month: string; count: number }[];
+}
+
 export function GovernmentDashboardPage() {
+  const [dateRange, setDateRange] = useState<'all' | '7d' | '30d' | '90d' | '12m'>('all');
+  const [departmentId, setDepartmentId] = useState<string>('');
+
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['government-dashboard'],
     queryFn: async () => (await api.get<GovDashboardData>('/government/dashboard')).data,
+  });
+
+  const { data: departments = [] } = useQuery({
+    queryKey: ['departments'],
+    queryFn: async () => (await api.get<Department[]>('/departments')).data,
+  });
+
+  const { data: monitoring } = useQuery({
+    queryKey: ['admin-monitoring-analytics', dateRange, departmentId],
+    queryFn: async () =>
+      (
+        await api.get<AnalyticsMonitoringData>('/analytics/dashboard', {
+          params: {
+            date_range: dateRange,
+            ...(departmentId ? { department_id: departmentId } : {}),
+          },
+        })
+      ).data,
   });
 
   if (isLoading) return <LoadingSkeleton rows={6} />;
@@ -242,6 +283,136 @@ export function GovernmentDashboardPage() {
                 <Bar dataKey="count" fill="#2E8B68" radius={[0, 4, 4, 0]} maxBarSize={26} />
               </BarChart>
             </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Filtered Operational Monitoring & SLA Measurements */}
+      <div className="space-y-3 rounded-xl border border-[#E5EBE7] bg-white p-4 shadow-2xs">
+        <div className="flex flex-col justify-between gap-2.5 border-b border-[#E5EBE7] pb-3 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-xs font-semibold text-[#17231E]">
+              Operational Trends &amp; Measured Resolution Metrics
+            </h2>
+            <p className="text-[11px] text-[#68766F]">
+              Real-time aggregations from submitted and resolved civic reports.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter monitoring by date range"
+              value={dateRange}
+              onChange={(e) => setDateRange(e.target.value as typeof dateRange)}
+              className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-2.5 py-1.5 text-xs text-[#17231E] focus:border-[#176B4D] focus:outline-none"
+            >
+              <option value="all">All Time</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="90d">Last 90 Days</option>
+              <option value="12m">Last 12 Months</option>
+            </select>
+            <select
+              aria-label="Filter monitoring by department"
+              value={departmentId}
+              onChange={(e) => setDepartmentId(e.target.value)}
+              className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-2.5 py-1.5 text-xs text-[#17231E] focus:border-[#176B4D] focus:outline-none"
+            >
+              <option value="">All Departments</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-5">
+          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2">
+            <div className="text-[10px] font-medium uppercase text-[#68766F]">Resolved (Measured)</div>
+            <div className="mt-0.5 text-sm font-semibold text-[#17231E]">
+              {monitoring?.performance.resolved_count ?? 0} ({monitoring?.performance.resolution_rate ?? 0}%)
+            </div>
+          </div>
+          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2">
+            <div className="text-[10px] font-medium uppercase text-[#68766F]">Avg Resolution</div>
+            <div className="mt-0.5 text-sm font-semibold text-[#17231E]">
+              {monitoring?.performance.avg_hours != null ? `${monitoring.performance.avg_hours}h` : 'N/A'}
+            </div>
+          </div>
+          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2">
+            <div className="text-[10px] font-medium uppercase text-[#68766F]">Median Resolution</div>
+            <div className="mt-0.5 text-sm font-semibold text-[#17231E]">
+              {monitoring?.performance.median_hours != null ? `${monitoring.performance.median_hours}h` : 'N/A'}
+            </div>
+          </div>
+          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2">
+            <div className="text-[10px] font-medium uppercase text-[#68766F]">Fastest Resolution</div>
+            <div className="mt-0.5 text-sm font-semibold text-[#176B4D]">
+              {monitoring?.performance.fastest_hours != null ? `${monitoring.performance.fastest_hours}h` : 'N/A'}
+            </div>
+          </div>
+          <div className="col-span-2 rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2 md:col-span-1">
+            <div className="text-[10px] font-medium uppercase text-[#68766F]">Overdue in Scope</div>
+            <div className="mt-0.5 text-sm font-semibold text-[#D94B4B]">
+              {monitoring?.performance.overdue_count ?? 0}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 pt-1 lg:grid-cols-3">
+          <div className="rounded-lg border border-[#E5EBE7] p-3">
+            <div className="mb-2 flex items-center gap-1.5">
+              <TrendingUp className="h-3.5 w-3.5 text-[#176B4D]" />
+              <h3 className="text-xs font-semibold text-[#17231E]">Issue Trends Over Time</h3>
+            </div>
+            <div className="h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={monitoring?.monthly_trends ?? []}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
+                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#68766F' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#68766F' }} />
+                  <Tooltip />
+                  <Area type="monotone" dataKey="count" name="Reports" stroke="#176B4D" fill="#E8F1EC" strokeWidth={2} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-[#E5EBE7] p-3">
+            <div className="mb-2 flex items-center gap-1.5">
+              <BarChart3 className="h-3.5 w-3.5 text-[#176B4D]" />
+              <h3 className="text-xs font-semibold text-[#17231E]">Reports by Category</h3>
+            </div>
+            <div className="h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={(monitoring?.by_category ?? []).slice(0, 6)} layout="vertical" margin={{ left: 10 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: '#68766F' }} />
+                  <YAxis dataKey="category" type="category" width={96} tick={{ fontSize: 10, fill: '#17231E' }} />
+                  <Tooltip />
+                  <Bar dataKey="count" name="Reports" fill="#3977C5" radius={[0, 4, 4, 0]} maxBarSize={20} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-[#E5EBE7] p-3">
+            <div className="mb-2 flex items-center gap-1.5">
+              <Activity className="h-3.5 w-3.5 text-[#176B4D]" />
+              <h3 className="text-xs font-semibold text-[#17231E]">Issue Status Distribution</h3>
+            </div>
+            <div className="h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={monitoring?.by_status ?? []}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
+                  <XAxis dataKey="status" tick={{ fontSize: 10, fill: '#68766F' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#68766F' }} />
+                  <Tooltip />
+                  <Bar dataKey="count" name="Issues" fill="#2E8B68" radius={[4, 4, 0, 0]} maxBarSize={24} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       </div>

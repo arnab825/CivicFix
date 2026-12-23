@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
@@ -70,10 +70,17 @@ const STATUS_BADGE: Record<UnifiedStatus, { label: string; cls: string }> = {
 };
 
 export function WorkerDashboardPage() {
+  const location = useLocation();
   const queryClient = useQueryClient();
-  const [filter, setFilter] = useState<TaskFilter>('all');
+  const [filter, setFilter] = useState<TaskFilter>(
+    location.pathname === '/worker/dashboard' ? 'primary' : 'all',
+  );
   const [search, setSearch] = useState('');
   const [pendingKey, setPendingKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFilter(location.pathname === '/worker/dashboard' ? 'primary' : 'all');
+  }, [location.pathname]);
 
   const {
     data: assignments = [],

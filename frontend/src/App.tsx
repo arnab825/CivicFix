@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import { CivicChatbotWidget } from '@/components/chat/CivicChatbotWidget';
@@ -14,7 +14,9 @@ import {
 import { getDashboardPath, useAuthStore } from '@/store/authStore';
 import { api } from '@/lib/api';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { RoleLayout } from '@/components/layout/RoleLayout';
 import { PublicLayout } from '@/features/public/components/PublicLayout';
+import { WorkerWorkspaceLayout } from '@/features/worker/components/WorkerWorkspaceLayout';
 import { HomePage } from '@/features/public/pages/HomePage';
 import { AboutPage } from '@/features/public/pages/AboutPage';
 import { DepartmentsPage } from '@/features/public/pages/DepartmentsPage';
@@ -70,6 +72,14 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+function WebsiteContainerLayout() {
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <Outlet />
+    </div>
+  );
+}
 
 function ProtectedRoute({
   children,
@@ -296,26 +306,106 @@ export function App() {
             />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<LoginPage />} />
+
+            {/* Citizen Website Routes */}
+            <Route element={<WebsiteContainerLayout />}>
+              <Route
+                path="/my-reports"
+                element={
+                  <ProtectedRoute allowedRoles={['citizen']}>
+                    <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute allowedRoles={['citizen']}>
+                    <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/citizen/dashboard"
+                element={
+                  <ProtectedRoute allowedRoles={['citizen']}>
+                    <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/report"
+                element={
+                  <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
+                    <ReportIssuePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/citizen/report/new"
+                element={
+                  <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
+                    <ReportIssuePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/track"
+                element={
+                  <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
+                    <TrackReportPage />
+                  </ProtectedRoute>
+                }
+              />
+            </Route>
           </Route>
 
-          {/* Authenticated Application Routes */}
+          {/* Field Worker Workspace Routes */}
+          <Route element={<WorkerWorkspaceLayout />}>
+            <Route
+              path="/worker"
+              element={
+                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
+                  <WorkerDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/worker/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
+                  <WorkerDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/worker/tasks/:id"
+              element={
+                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
+                  <WorkerTaskDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/worker/map"
+              element={
+                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
+                  <WorkerMapPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/worker/history"
+              element={
+                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
+                  <WorkerHistoryPage />
+                </ProtectedRoute>
+              }
+            />
+          </Route>
+
+          {/* Administrator Dashboard Routes */}
           <Route element={<AppLayout />}>
-            <Route
-              path="/citizen/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['citizen']}>
-                  <DashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/citizen/report/new"
-              element={
-                <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
-                  <ReportIssuePage />
-                </ProtectedRoute>
-              }
-            />
             <Route
               path="/admin"
               element={
@@ -350,6 +440,14 @@ export function App() {
             />
             <Route
               path="/admin/departments"
+              element={
+                <ProtectedRoute allowedRoles={['administrator']}>
+                  <AdminDepartmentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/routing"
               element={
                 <ProtectedRoute allowedRoles={['administrator']}>
                   <AdminDepartmentsPage />
@@ -494,82 +592,22 @@ export function App() {
               }
             />
             <Route
-              path="/worker/dashboard"
+              path="/analytics"
               element={
                 <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
-                  <WorkerDashboardPage />
+                  <AnalyticsPage />
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={['citizen']}>
-                  <DashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/report"
-              element={
-                <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
-                  <ReportIssuePage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/track"
-              element={
-                <ProtectedRoute allowedRoles={['citizen', 'administrator']}>
-                  <TrackReportPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/worker"
-              element={
-                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
-                  <WorkerDashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/worker/tasks/:id"
-              element={
-                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
-                  <WorkerTaskDetailPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/worker/map"
-              element={
-                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
-                  <WorkerMapPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/worker/history"
-              element={
-                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
-                  <WorkerHistoryPage />
-                </ProtectedRoute>
-              }
-            />
+          </Route>
+
+          {/* Shared Role-Aware Routes */}
+          <Route element={<RoleLayout />}>
             <Route
               path="/notifications"
               element={
                 <ProtectedRoute>
                   <NotificationsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/analytics"
-              element={
-                <ProtectedRoute allowedRoles={['field_worker', 'administrator']}>
-                  <AnalyticsPage />
                 </ProtectedRoute>
               }
             />

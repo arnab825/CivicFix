@@ -156,14 +156,19 @@ export function IssueDetailPage() {
               {issue.category.name}
             </span>
           )}
-          {issue.department && (
+          {issue.department ? (
             <Link
               to="/departments"
               className="inline-flex items-center gap-1 rounded-md border border-[#E5EBE7] bg-[#F8FAF9] px-2 py-0.5 font-medium text-[#17231E] hover:border-[#176B4D] hover:text-[#176B4D]"
             >
               <Building2 className="h-3 w-3 text-[#176B4D]" />
-              {issue.department.name}
+              Routed: {issue.department.name}
             </Link>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-medium text-[#D99A27]">
+              <Building2 className="h-3 w-3" />
+              Pending Department Routing
+            </span>
           )}
         </div>
 

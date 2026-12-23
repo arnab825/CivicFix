@@ -2,21 +2,16 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
-  CheckCircle2,
-  Clock,
   FilePlus2,
-  FileText,
   Inbox,
   Search,
   Star,
-  Wrench,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import type { Issue } from '@/types';
-import { StatCard } from '@/components/ui/StatCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PriorityBadge } from '@/components/ui/PriorityBadge';
 import { LoadingSkeleton } from '@/components/ui/LoadingSkeleton';
@@ -92,58 +87,23 @@ export function DashboardPage() {
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-3 border-b border-[#E5EBE7] pb-5 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-[#17231E]">
-            Welcome back, {profile?.full_name ?? 'Citizen'}
+          <h1 className="text-2xl font-semibold tracking-tight text-[#17231E]">
+            My Reports
           </h1>
-          <p className="text-xs text-[#68766F]">
-            Track your submitted civic reports, live progress, and resolution reviews.
+          <p className="mt-1 text-sm text-[#68766F]">
+            View your submitted civic complaints, responsible municipal departments, and live resolution status.
           </p>
         </div>
         <Link
           to="/report"
-          className="inline-flex items-center gap-1.5 self-start rounded-lg bg-[#176B4D] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2E8B68] sm:self-auto"
+          className="inline-flex items-center gap-1.5 self-start rounded-lg bg-[#176B4D] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2E8B68] sm:self-auto"
         >
-          <FilePlus2 className="h-3.5 w-3.5" />
-          New Report
+          <FilePlus2 className="h-4 w-4" />
+          Report an Issue
         </Link>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          title="My Reports"
-          value={issues.length}
-          icon={FileText}
-          accent="blue"
-          active={tab === 'all'}
-          onClick={() => setTab('all')}
-        />
-        <StatCard
-          title="Pending Review"
-          value={pendingCount}
-          icon={Clock}
-          accent="amber"
-          active={tab === 'pending'}
-          onClick={() => setTab('pending')}
-        />
-        <StatCard
-          title="Being Fixed"
-          value={activeCount}
-          icon={Wrench}
-          accent="blue"
-          active={tab === 'active'}
-          onClick={() => setTab('active')}
-        />
-        <StatCard
-          title="Resolved"
-          value={resolvedCount}
-          icon={CheckCircle2}
-          accent="green"
-          active={tab === 'resolved'}
-          onClick={() => setTab('resolved')}
-        />
       </div>
 
       {isLoading ? (
@@ -250,6 +210,7 @@ export function DashboardPage() {
                         </Link>
                         <p className="mt-0.5 truncate text-[11px] text-[#68766F]">
                           {issue.category?.name ?? 'Civic Issue'}
+                          {issue.department?.name ? ` · ${issue.department.name}` : ' · Pending Routing'}
                         </p>
                       </div>
                     </div>
@@ -259,6 +220,12 @@ export function DashboardPage() {
                         <StatusBadge status={issue.status} />
                       </div>
                       <div className="flex items-center gap-1.5">
+                        <Link
+                          to={`/issues/${issue.id}`}
+                          className="rounded-md border border-[#E5EBE7] bg-white px-2.5 py-1 text-[11px] font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+                        >
+                          View Details
+                        </Link>
                         <Link
                           to={`/track?id=${issue.id}`}
                           className="rounded-md border border-[#E5EBE7] bg-white px-2.5 py-1 text-[11px] font-medium text-[#17231E] hover:bg-[#F8FAF9]"
@@ -289,16 +256,17 @@ export function DashboardPage() {
                 <tr>
                   <th className="px-3.5 py-2.5">Code</th>
                   <th className="px-3.5 py-2.5">Report</th>
+                  <th className="px-3.5 py-2.5">Department</th>
                   <th className="px-3.5 py-2.5">Severity</th>
                   <th className="px-3.5 py-2.5">Status</th>
-                  <th className="px-3.5 py-2.5">Reported</th>
+                  <th className="px-3.5 py-2.5">Submitted</th>
                   <th className="px-3.5 py-2.5 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5EBE7]">
                 {filteredIssues.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#68766F]">
+                    <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#68766F]">
                       No reports match the current filter.
                     </td>
                   </tr>
@@ -336,6 +304,11 @@ export function DashboardPage() {
                             </div>
                           </div>
                         </td>
+                        <td className="whitespace-nowrap px-3.5 py-2.5 text-[11px] text-[#17231E]">
+                          {issue.department?.name ?? (
+                            <span className="text-[#68766F]">Pending routing</span>
+                          )}
+                        </td>
                         <td className="whitespace-nowrap px-3.5 py-2.5">
                           <PriorityBadge severity={issue.severity} />
                         </td>
@@ -347,6 +320,12 @@ export function DashboardPage() {
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-2.5 text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            <Link
+                              to={`/issues/${issue.id}`}
+                              className="rounded-md border border-[#E5EBE7] bg-white px-2.5 py-1 text-[11px] font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+                            >
+                              View Details
+                            </Link>
                             <Link
                               to={`/track?id=${issue.id}`}
                               className="rounded-md border border-[#E5EBE7] bg-white px-2.5 py-1 text-[11px] font-medium text-[#17231E] hover:bg-[#F8FAF9]"

@@ -7,26 +7,20 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
-  ClipboardList,
-  Compass,
   FileBarChart,
-  FilePlus2,
+  GitBranch,
   GitMerge,
   HardHat,
-  History,
   Landmark,
-  LayoutDashboard,
   LogOut,
   Map as MapIcon,
   MapPin,
   Menu,
   Scale,
   ScrollText,
-  SearchCheck,
   Shield,
   User,
   Users,
-  Wrench,
   X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -105,31 +99,13 @@ export function AppLayout() {
   };
 
   const navItems: NavItem[] = [
-    // Citizen
-    ...(isActive && profile?.role === 'citizen'
-      ? [
-          { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, section: 'Operations' as const },
-          { to: '/report', label: 'Report Issue', icon: FilePlus2, section: 'Operations' as const },
-          { to: '/track', label: 'Track Status', icon: SearchCheck, section: 'Operations' as const },
-          { to: '/explore', label: 'Public Map', icon: Compass, section: 'Operations' as const },
-        ]
-      : []),
-
-    // Field Worker
-    ...(isActive && profile?.role === 'field_worker'
-      ? [
-          { to: '/worker', label: 'My Work', icon: Wrench, section: 'Operations' as const },
-          { to: '/worker/map', label: 'Route & Site Map', icon: MapPin, section: 'Operations' as const },
-          { to: '/worker/history', label: 'Completed History', icon: History, section: 'Operations' as const },
-        ]
-      : []),
-
     // Administrator (Consolidated Municipal Administration Portal)
     ...(isActive && profile?.role === 'administrator'
       ? [
           { to: '/admin', label: 'Command Centre', icon: Landmark, section: 'Overview' as const },
           { to: '/admin/triage', label: 'All Reports & Triage', icon: Shield, section: 'Issue Management' as const },
           { to: '/admin/map', label: 'Operations Map', icon: MapIcon, section: 'Issue Management' as const },
+          { to: '/admin/routing', label: 'Department Routing', icon: GitBranch, section: 'Issue Management' as const },
           { to: '/admin/coordination', label: 'Dept Coordination', icon: GitMerge, section: 'Issue Management' as const },
           { to: '/admin/workforce', label: 'Workforce Management', icon: HardHat, section: 'People & Resources' as const },
           { to: '/admin/users', label: 'User Management', icon: Users, section: 'People & Resources' as const },
@@ -157,8 +133,6 @@ export function AppLayout() {
     'People & Resources',
     'Governance',
     'Configuration',
-    'Operations',
-    'Oversight',
     'Account',
   ];
 
@@ -169,12 +143,7 @@ export function AppLayout() {
     }))
     .filter((sec) => sec.items.length > 0);
 
-  const portalLabel =
-    profile?.role === 'administrator'
-      ? 'Municipal Admin Console'
-      : profile?.role === 'field_worker'
-        ? 'Field Operations Portal'
-        : 'Citizen Reporting Portal';
+  const portalLabel = 'Municipal Admin Console';
 
   const renderNavLinks = (isMobile = false) =>
     sections.map((section) => (
@@ -461,15 +430,6 @@ export function AppLayout() {
                   </div>
                 )}
               </div>
-            )}
-            {profile?.is_active && profile.role === 'citizen' && (
-              <Link
-                to="/report"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B4D] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2E8B68]"
-              >
-                <ClipboardList className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Report Issue</span>
-              </Link>
             )}
             {profile?.is_active && profile.role === 'administrator' && (
               <Link

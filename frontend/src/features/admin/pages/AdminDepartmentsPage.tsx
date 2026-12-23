@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
@@ -55,7 +56,14 @@ function getDepartmentIcon(name: string): LucideIcon {
 }
 
 export function AdminDepartmentsPage() {
+  const location = useLocation();
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (location.pathname === '/admin/routing') {
+      document.getElementById('routing-rules')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [location.pathname]);
   const [deptName, setDeptName] = useState('');
   const [deptDesc, setDeptDesc] = useState('');
   const [deptEmail, setDeptEmail] = useState('');
@@ -312,20 +320,22 @@ export function AdminDepartmentsPage() {
       </div>
 
       {/* Deterministic Department Routing Rules */}
-      <RoutingRulesSection
-        departments={departments}
-        categories={categories}
-        ruleCategoryId={ruleCategoryId}
-        setRuleCategoryId={setRuleCategoryId}
-        ruleWardId={ruleWardId}
-        setRuleWardId={setRuleWardId}
-        rulePrimaryDeptId={rulePrimaryDeptId}
-        setRulePrimaryDeptId={setRulePrimaryDeptId}
-        ruleSupportingDeptId={ruleSupportingDeptId}
-        setRuleSupportingDeptId={setRuleSupportingDeptId}
-        rulePriority={rulePriority}
-        setRulePriority={setRulePriority}
-      />
+      <div id="routing-rules">
+        <RoutingRulesSection
+          departments={departments}
+          categories={categories}
+          ruleCategoryId={ruleCategoryId}
+          setRuleCategoryId={setRuleCategoryId}
+          ruleWardId={ruleWardId}
+          setRuleWardId={setRuleWardId}
+          rulePrimaryDeptId={rulePrimaryDeptId}
+          setRulePrimaryDeptId={setRulePrimaryDeptId}
+          ruleSupportingDeptId={ruleSupportingDeptId}
+          setRuleSupportingDeptId={setRuleSupportingDeptId}
+          rulePriority={rulePriority}
+          setRulePriority={setRulePriority}
+        />
+      </div>
     </div>
   );
 }

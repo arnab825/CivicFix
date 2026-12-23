@@ -7,7 +7,7 @@ import { clearAuthCookies, touchLastActive } from '@/lib/cookies';
 export function getDashboardPath(role?: UserRole): string {
   if (role === 'administrator') return '/admin';
   if (role === 'field_worker') return '/worker';
-  return '/dashboard';
+  return '/my-reports';
 }
 
 interface AuthState {
