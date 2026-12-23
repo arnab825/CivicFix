@@ -145,49 +145,49 @@ export function GovernmentDashboardPage() {
   const wf = data?.workforce_overview;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* Header + Quick Actions */}
-      <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#E5EBE7] pb-5 lg:flex-row lg:items-center">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight text-[#17231E]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#17231E]">
             Municipal Command Centre
           </h1>
-          <p className="text-xs text-[#68766F]">
-            Actionable oversight across report triage, department performance, wards, workforce, and SLAs.
+          <p className="mt-1 text-xs text-[#68766F]">
+            Real-time oversight across report triage, department performance, wards, workforce, and SLAs.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/admin/triage?tab=submitted"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#176B4D] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#2E8B68]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#176B4D] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#2E8B68]"
           >
             <Shield className="h-3.5 w-3.5" />
-            Review Reports
+            Triage Queue
           </Link>
           <Link
             to="/admin/triage?tab=verified"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E5EBE7] bg-white px-3 py-1.5 text-xs font-medium text-[#17231E] transition-colors hover:bg-[#F8FAF9]"
           >
             <UserPlus className="h-3.5 w-3.5 text-[#176B4D]" />
-            Assign Workers
+            Assign
           </Link>
           <Link
             to="/admin/map"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E5EBE7] bg-white px-3 py-1.5 text-xs font-medium text-[#17231E] transition-colors hover:bg-[#F8FAF9]"
           >
             <MapIcon className="h-3.5 w-3.5 text-[#176B4D]" />
-            Operations Map
+            Map
           </Link>
           <Link
             to="/admin/coordination"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E5EBE7] bg-white px-3 py-1.5 text-xs font-medium text-[#17231E] transition-colors hover:bg-[#F8FAF9]"
           >
             <GitMerge className="h-3.5 w-3.5 text-[#176B4D]" />
-            Dept Tasks
+            Coordination
           </Link>
           <Link
             to="/admin/sla"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EBE7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#17231E] hover:bg-[#F8FAF9]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E5EBE7] bg-white px-3 py-1.5 text-xs font-medium text-[#17231E] transition-colors hover:bg-[#F8FAF9]"
           >
             <ShieldAlert className="h-3.5 w-3.5 text-[#D94B4B]" />
             Escalations
@@ -196,7 +196,7 @@ export function GovernmentDashboardPage() {
       </div>
 
       {/* 6 Primary KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-6">
         <StatCard
           title="Total Reports"
           value={kpis?.total_issues ?? 0}
@@ -204,25 +204,25 @@ export function GovernmentDashboardPage() {
           accent="blue"
         />
         <StatCard
-          title="Pending Verification"
+          title="Pending Review"
           value={kpis?.pending_verification ?? 0}
           icon={Clock}
           accent="amber"
         />
         <StatCard
-          title="Awaiting Assignment"
+          title="Awaiting Assign"
           value={kpis?.awaiting_assignment ?? 0}
           icon={ShieldCheck}
           accent="blue"
         />
         <StatCard
-          title="Active Operations"
+          title="Active Work"
           value={kpis?.active_operations ?? 0}
           icon={Wrench}
           accent="blue"
         />
         <StatCard
-          title="Resolved Reports"
+          title="Resolved"
           value={kpis?.resolved_issues ?? 0}
           subtitle={`${kpis?.resolution_rate ?? 0}% rate`}
           icon={CheckCircle2}
@@ -237,18 +237,18 @@ export function GovernmentDashboardPage() {
       </div>
 
       {/* Charts: Department Performance & Ward Distribution */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-[#E5EBE7] bg-white p-4 shadow-2xs">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="min-w-0 rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-[#176B4D]" />
-              <h2 className="text-xs font-semibold text-[#17231E]">Department Performance</h2>
+              <h2 className="text-sm font-semibold text-[#17231E]">Department Performance</h2>
             </div>
-            <Link to="/admin/departments" className="text-[11px] font-medium text-[#176B4D] hover:underline">
+            <Link to="/admin/departments" className="text-xs font-medium text-[#176B4D] hover:underline">
               Departments
             </Link>
           </div>
-          <div className="h-48">
+          <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data?.department_performance ?? []}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
@@ -263,17 +263,17 @@ export function GovernmentDashboardPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E5EBE7] bg-white p-4 shadow-2xs">
+        <div className="min-w-0 rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Landmark className="h-4 w-4 text-[#176B4D]" />
-              <h2 className="text-xs font-semibold text-[#17231E]">Ward-Level Distribution</h2>
+              <h2 className="text-sm font-semibold text-[#17231E]">Ward-Level Distribution</h2>
             </div>
-            <Link to="/admin/wards" className="text-[11px] font-medium text-[#176B4D] hover:underline">
+            <Link to="/admin/wards" className="text-xs font-medium text-[#176B4D] hover:underline">
               Manage Wards
             </Link>
           </div>
-          <div className="h-48">
+          <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data?.ward_distribution ?? []} layout="vertical" margin={{ left: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
@@ -288,13 +288,13 @@ export function GovernmentDashboardPage() {
       </div>
 
       {/* Filtered Operational Monitoring & SLA Measurements */}
-      <div className="space-y-3 rounded-xl border border-[#E5EBE7] bg-white p-4 shadow-2xs">
-        <div className="flex flex-col justify-between gap-2.5 border-b border-[#E5EBE7] pb-3 sm:flex-row sm:items-center">
+      <div className="space-y-4 rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs">
+        <div className="flex flex-col justify-between gap-3 border-b border-[#E5EBE7] pb-3.5 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-xs font-semibold text-[#17231E]">
+            <h2 className="text-sm font-semibold text-[#17231E]">
               Operational Trends &amp; Measured Resolution Metrics
             </h2>
-            <p className="text-[11px] text-[#68766F]">
+            <p className="text-xs text-[#68766F]">
               Real-time aggregations from submitted and resolved civic reports.
             </p>
           </div>
@@ -303,7 +303,7 @@ export function GovernmentDashboardPage() {
               aria-label="Filter monitoring by date range"
               value={dateRange}
               onChange={(e) => setDateRange(e.target.value as typeof dateRange)}
-              className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-2.5 py-1.5 text-xs text-[#17231E] focus:border-[#176B4D] focus:outline-none"
+              className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-1.5 text-xs text-[#17231E] focus:border-[#176B4D] focus:outline-none"
             >
               <option value="all">All Time</option>
               <option value="7d">Last 7 Days</option>
@@ -315,7 +315,7 @@ export function GovernmentDashboardPage() {
               aria-label="Filter monitoring by department"
               value={departmentId}
               onChange={(e) => setDepartmentId(e.target.value)}
-              className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-2.5 py-1.5 text-xs text-[#17231E] focus:border-[#176B4D] focus:outline-none"
+              className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-1.5 text-xs text-[#17231E] focus:border-[#176B4D] focus:outline-none"
             >
               <option value="">All Departments</option>
               {departments.map((d) => (
@@ -327,32 +327,32 @@ export function GovernmentDashboardPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-5">
-          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3.5 py-2.5">
             <div className="text-[10px] font-medium uppercase text-[#68766F]">Resolved (Measured)</div>
             <div className="mt-0.5 text-sm font-semibold text-[#17231E]">
               {monitoring?.performance.resolved_count ?? 0} ({monitoring?.performance.resolution_rate ?? 0}%)
             </div>
           </div>
-          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2">
+          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3.5 py-2.5">
             <div className="text-[10px] font-medium uppercase text-[#68766F]">Avg Resolution</div>
             <div className="mt-0.5 text-sm font-semibold text-[#17231E]">
               {monitoring?.performance.avg_hours != null ? `${monitoring.performance.avg_hours}h` : 'N/A'}
             </div>
           </div>
-          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2">
+          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3.5 py-2.5">
             <div className="text-[10px] font-medium uppercase text-[#68766F]">Median Resolution</div>
             <div className="mt-0.5 text-sm font-semibold text-[#17231E]">
               {monitoring?.performance.median_hours != null ? `${monitoring.performance.median_hours}h` : 'N/A'}
             </div>
           </div>
-          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2">
+          <div className="rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3.5 py-2.5">
             <div className="text-[10px] font-medium uppercase text-[#68766F]">Fastest Resolution</div>
             <div className="mt-0.5 text-sm font-semibold text-[#176B4D]">
               {monitoring?.performance.fastest_hours != null ? `${monitoring.performance.fastest_hours}h` : 'N/A'}
             </div>
           </div>
-          <div className="col-span-2 rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3 py-2 md:col-span-1">
+          <div className="col-span-2 rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] px-3.5 py-2.5 sm:col-span-1">
             <div className="text-[10px] font-medium uppercase text-[#68766F]">Overdue in Scope</div>
             <div className="mt-0.5 text-sm font-semibold text-[#D94B4B]">
               {monitoring?.performance.overdue_count ?? 0}
@@ -360,13 +360,13 @@ export function GovernmentDashboardPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 pt-1 lg:grid-cols-3">
-          <div className="rounded-lg border border-[#E5EBE7] p-3">
+        <div className="grid grid-cols-1 gap-5 pt-1 lg:grid-cols-2">
+          <div className="min-w-0 rounded-lg border border-[#E5EBE7] p-4">
             <div className="mb-2 flex items-center gap-1.5">
-              <TrendingUp className="h-3.5 w-3.5 text-[#176B4D]" />
+              <TrendingUp className="h-4 w-4 text-[#176B4D]" />
               <h3 className="text-xs font-semibold text-[#17231E]">Issue Trends Over Time</h3>
             </div>
-            <div className="h-44">
+            <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={monitoring?.monthly_trends ?? []}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
@@ -379,17 +379,17 @@ export function GovernmentDashboardPage() {
             </div>
           </div>
 
-          <div className="rounded-lg border border-[#E5EBE7] p-3">
+          <div className="min-w-0 rounded-lg border border-[#E5EBE7] p-4">
             <div className="mb-2 flex items-center gap-1.5">
-              <BarChart3 className="h-3.5 w-3.5 text-[#176B4D]" />
+              <BarChart3 className="h-4 w-4 text-[#176B4D]" />
               <h3 className="text-xs font-semibold text-[#17231E]">Reports by Category</h3>
             </div>
-            <div className="h-44">
+            <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={(monitoring?.by_category ?? []).slice(0, 6)} layout="vertical" margin={{ left: 10 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
                   <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: '#68766F' }} />
-                  <YAxis dataKey="category" type="category" width={96} tick={{ fontSize: 10, fill: '#17231E' }} />
+                  <YAxis dataKey="category" type="category" width={104} tick={{ fontSize: 10, fill: '#17231E' }} />
                   <Tooltip />
                   <Bar dataKey="count" name="Reports" fill="#3977C5" radius={[0, 4, 4, 0]} maxBarSize={20} />
                 </BarChart>
@@ -397,19 +397,19 @@ export function GovernmentDashboardPage() {
             </div>
           </div>
 
-          <div className="rounded-lg border border-[#E5EBE7] p-3">
+          <div className="min-w-0 rounded-lg border border-[#E5EBE7] p-4 lg:col-span-2">
             <div className="mb-2 flex items-center gap-1.5">
-              <Activity className="h-3.5 w-3.5 text-[#176B4D]" />
+              <Activity className="h-4 w-4 text-[#176B4D]" />
               <h3 className="text-xs font-semibold text-[#17231E]">Issue Status Distribution</h3>
             </div>
             <div className="h-44">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monitoring?.by_status ?? []}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
-                  <XAxis dataKey="status" tick={{ fontSize: 10, fill: '#68766F' }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#68766F' }} />
+                  <XAxis dataKey="status" tick={{ fontSize: 11, fill: '#68766F' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#68766F' }} />
                   <Tooltip />
-                  <Bar dataKey="count" name="Issues" fill="#2E8B68" radius={[4, 4, 0, 0]} maxBarSize={24} />
+                  <Bar dataKey="count" name="Issues" fill="#2E8B68" radius={[4, 4, 0, 0]} maxBarSize={32} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

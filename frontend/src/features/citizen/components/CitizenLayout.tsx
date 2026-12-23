@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
   Compass,
@@ -11,17 +10,12 @@ import {
   SearchCheck,
   User,
 } from 'lucide-react';
-import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import { useOnlinePresence } from '@/hooks/useOnlinePresence';
+import { useNotifications } from '@/hooks/useNotifications';
 import { Sidebar } from '@/components/layout/sidebar/Sidebar';
 import { MobileNavigationDrawer } from '@/components/layout/sidebar/MobileNavigationDrawer';
 import type { SidebarSectionConfig } from '@/components/layout/sidebar/types';
-
-interface NotificationItem {
-  id: string;
-  is_read: boolean;
-}
 
 /**
  * Clean website-style layout with a persistent left sidebar for citizens.
@@ -35,17 +29,7 @@ export function CitizenLayout() {
   );
   const { profile, signOut } = useAuthStore();
   const navigate = useNavigate();
-
-  const isActive = Boolean(profile?.is_active);
-
-  const { data: notifications = [] } = useQuery({
-    queryKey: ['notifications', profile?.id],
-    queryFn: async () => (await api.get<NotificationItem[]>('/notifications')).data,
-    enabled: Boolean(profile && isActive),
-    refetchInterval: 30_000,
-  });
-
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const { unreadCount } = useNotifications();
 
   const sections: SidebarSectionConfig[] = [
     {
@@ -67,7 +51,7 @@ export function CitizenLayout() {
   };
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-hidden bg-white text-[#17231E]">
+    <div className="flex min-h-screen w-full overflow-x-clip bg-white text-[#17231E]">
       <Sidebar
         brandTo="/"
         brandSubtitle="Citizen Services"

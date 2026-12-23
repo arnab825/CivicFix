@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
 import type { Profile } from '@/types';
 import type { SidebarSectionConfig } from './types';
 import { SidebarItem } from './SidebarItem';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 
 interface SidebarProps {
   brandTo: string;
@@ -100,18 +101,7 @@ export function Sidebar({
                 collapsed ? 'justify-center px-1' : ''
               }`}
             >
-              {profile.avatar_url ? (
-                <img
-                  src={profile.avatar_url}
-                  alt={profile.full_name}
-                  referrerPolicy="no-referrer"
-                  className="h-7 w-7 shrink-0 rounded-full object-cover"
-                />
-              ) : (
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E8F1EC] text-xs font-semibold text-[#176B4D]">
-                  {profile.full_name.charAt(0).toUpperCase()}
-                </div>
-              )}
+              <UserAvatar profile={profile} size="sm" />
               {!collapsed && (
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-[#17231E]">
