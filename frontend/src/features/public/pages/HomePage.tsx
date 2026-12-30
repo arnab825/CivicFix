@@ -497,9 +497,10 @@ export function HomePage() {
                   <div className="grid grid-cols-1 lg:grid-cols-12">
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#17231E]/5 lg:col-span-7 lg:aspect-auto lg:h-80">
                       <img
+                        key={`slide-img-${slideIdx}`}
                         src={activeSlide.img.url}
                         alt={activeSlide.img.alt}
-                        className="h-full w-full object-cover"
+                        className="animate-slide-fade h-full w-full object-cover"
                       />
                       <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-md bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#176B4D] shadow-xs">
                         <Building2 className="h-3.5 w-3.5" />
@@ -508,7 +509,7 @@ export function HomePage() {
                     </div>
 
                     <div className="flex flex-col justify-between p-6 lg:col-span-5">
-                      <div>
+                      <div key={`slide-text-${slideIdx}`} className="animate-slide-fade">
                         <div className="flex items-center justify-between gap-2">
                           <span className="inline-flex rounded-full bg-[#E8F1EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#176B4D]">
                             {activeSlide.badge}
