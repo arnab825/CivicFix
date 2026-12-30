@@ -1,5 +1,16 @@
-import { useState } from 'react';
-import { CheckCircle2, Clock, Mail, MapPin, MessageSquare } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Building2,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  Mail,
+  MapPin,
+  MessageSquare,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 
@@ -136,16 +147,9 @@ export function ContactPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-[#17231E]">Topic</label>
-                <select
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-sm focus:border-[#176B4D] focus:outline-none"
-                >
-                  <option value="general">General Inquiry</option>
-                  <option value="demo">Demo &amp; Evaluation</option>
-                  <option value="municipal">Municipal Onboarding</option>
-                  <option value="privacy">Privacy &amp; Security</option>
-                </select>
+                <div className="mt-1">
+                  <ContactTopicDropdown value={topic} onChange={setTopic} />
+                </div>
               </div>
               <div>
                 <label className="block text-sm font-medium text-[#17231E]">Message</label>
@@ -169,6 +173,100 @@ export function ContactPage() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+const CONTACT_TOPIC_OPTIONS = [
+  { value: 'general', label: 'General Inquiry', icon: MessageSquare },
+  { value: 'demo', label: 'Demo & Evaluation', icon: Sparkles },
+  { value: 'municipal', label: 'Municipal Onboarding', icon: Building2 },
+  { value: 'privacy', label: 'Privacy & Security', icon: ShieldCheck },
+] as const;
+
+function ContactTopicDropdown({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, []);
+
+  const current = CONTACT_TOPIC_OPTIONS.find((o) => o.value === value) ?? CONTACT_TOPIC_OPTIONS[0];
+  const CurrentIcon = current.icon;
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-label="Select contact topic"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-sm text-[#17231E] transition-colors hover:border-[#176B4D]/50 focus:border-[#176B4D] focus:outline-none"
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <CurrentIcon className="h-4 w-4 shrink-0 text-[#176B4D]" aria-hidden="true" />
+          <span className="truncate">{current.label}</span>
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-[#68766F] transition-transform ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <ul
+          role="listbox"
+          className="absolute left-0 z-30 mt-1.5 w-full overflow-hidden rounded-xl border border-[#E5EBE7] bg-white py-1 shadow-lg"
+        >
+          {CONTACT_TOPIC_OPTIONS.map((opt) => {
+            const Icon = opt.icon;
+            const selected = opt.value === value;
+            return (
+              <li key={opt.value}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors ${
+                    selected
+                      ? 'bg-[#E8F1EC] font-medium text-[#176B4D]'
+                      : 'text-[#17231E] hover:bg-[#F8FAF9]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon className="h-4 w-4 shrink-0 text-[#176B4D]" aria-hidden="true" />
+                    <span>{opt.label}</span>
+                  </span>
+                  {selected && <Check className="h-3.5 w-3.5 text-[#176B4D]" aria-hidden="true" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
