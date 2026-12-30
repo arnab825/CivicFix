@@ -382,7 +382,18 @@ export function GovernmentDashboardPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={monitoring?.monthly_trends ?? []}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E5EBE7" />
-                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#68766F' }} />
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fontSize: 10, fill: '#68766F' }}
+                    tickFormatter={(val: string) => {
+                      const [y, m] = val.split('-');
+                      if (!y || !m) return val;
+                      const d = new Date(Number(y), Number(m) - 1, 1);
+                      return Number.isNaN(d.getTime())
+                        ? val
+                        : d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+                    }}
+                  />
                   <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#68766F' }} />
                   <Tooltip />
                   <Area type="monotone" dataKey="count" name="Reports" stroke="#176B4D" fill="#E8F1EC" strokeWidth={2} />

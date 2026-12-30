@@ -412,7 +412,13 @@ export function HomePage() {
                           </span>
                         )}
                       </div>
-                      <span>{new Date(issue.created_at).toLocaleDateString()}</span>
+                      <span>
+                        {new Date(issue.created_at).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </span>
                     </div>
                   </Link>
                 ))}
