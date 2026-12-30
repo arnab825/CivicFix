@@ -424,7 +424,7 @@ export function CivicChatbotWidget() {
           onClick={() => setOpen(true)}
           title="CivicFix Assistant"
           aria-label="Open CivicFix Assistant"
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-[#176B4D] text-white shadow-lg transition-colors hover:bg-[#2E8B68]"
+          className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-[#176B4D] text-white shadow-lg ring-1 ring-black/10 transition-colors hover:bg-[#2E8B68]"
         >
           <MessageSquare className="h-5 w-5" />
         </button>

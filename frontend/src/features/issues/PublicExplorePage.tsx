@@ -20,6 +20,7 @@ export function PublicExplorePage() {
   const [severityFilter, setSeverityFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState(searchParams.get('category') ?? '');
   const [visibleLimit, setVisibleLimit] = useState(24);
+  const [focusedIssueId, setFocusedIssueId] = useState<string | null>(null);
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
@@ -44,7 +45,7 @@ export function PublicExplorePage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-[#17231E]">
           Explore Community Issues
@@ -183,8 +184,58 @@ export function PublicExplorePage() {
         </div>
       </div>
 
+      {/* Active Filter Chips */}
+      {(search || categoryFilter || statusFilter || severityFilter) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EBE7] bg-white px-3 py-1 text-xs font-medium text-[#17231E] hover:border-[#176B4D]"
+            >
+              Search: &ldquo;{search}&rdquo; <span aria-hidden="true">×</span>
+            </button>
+          )}
+          {categoryFilter && (
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EBE7] bg-white px-3 py-1 text-xs font-medium text-[#17231E] hover:border-[#176B4D]"
+            >
+              Category: {categories.find((c) => c.id === categoryFilter)?.name ?? 'Selected'}{' '}
+              <span aria-hidden="true">×</span>
+            </button>
+          )}
+          {statusFilter && (
+            <button
+              type="button"
+              onClick={() => setStatusFilter('')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EBE7] bg-white px-3 py-1 text-xs font-medium text-[#17231E] hover:border-[#176B4D]"
+            >
+              Status: {statusFilter.replace('_', ' ')} <span aria-hidden="true">×</span>
+            </button>
+          )}
+          {severityFilter && (
+            <button
+              type="button"
+              onClick={() => setSeverityFilter('')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EBE7] bg-white px-3 py-1 text-xs font-medium text-[#17231E] hover:border-[#176B4D]"
+            >
+              Severity: {severityFilter} <span aria-hidden="true">×</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Interactive Map */}
-      <MapPanel issues={issues} height="400px" />
+      <MapPanel
+        issues={issues}
+        height="400px"
+        center={(() => {
+          const focused = issues.find((i) => i.id === focusedIssueId);
+          return focused ? [focused.latitude, focused.longitude] : undefined;
+        })()}
+      />
 
       {/* Issue List */}
       {isLoading ? (
@@ -207,7 +258,11 @@ export function PublicExplorePage() {
                 <Link
                   key={issue.id}
                   to={`/issues/${issue.id}`}
-                  className="group flex flex-col justify-between rounded-xl border border-[#E5EBE7] bg-white p-5 shadow-2xs transition-all hover:border-[#176B4D]/40 hover:shadow-md"
+                  onMouseEnter={() => setFocusedIssueId(issue.id)}
+                  onFocus={() => setFocusedIssueId(issue.id)}
+                  className={`group flex flex-col justify-between rounded-xl border bg-white p-5 shadow-2xs transition-all hover:border-[#176B4D]/40 hover:shadow-md ${
+                    focusedIssueId === issue.id ? 'border-[#176B4D]/50 ring-1 ring-[#176B4D]/15' : 'border-[#E5EBE7]'
+                  }`}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">

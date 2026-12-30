@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   FilePlus2,
   Inbox,
@@ -22,6 +22,7 @@ type CitizenTab = 'all' | 'pending' | 'active' | 'resolved';
 
 export function DashboardPage() {
   useRealtimeIssues();
+  const navigate = useNavigate();
   const { profile } = useAuthStore();
   const [tab, setTab] = useState<CitizenTab>('all');
   const [search, setSearch] = useState('');
@@ -275,7 +276,11 @@ export function DashboardPage() {
                     const thumb = issue.images?.[0]?.public_url;
                     const canRate = issue.status === 'resolved' || issue.status === 'closed';
                     return (
-                      <tr key={issue.id} className="hover:bg-[#F8FAF9]">
+                      <tr
+                        key={issue.id}
+                        onClick={() => navigate(`/issues/${issue.id}`)}
+                        className="cursor-pointer transition-colors hover:bg-[#F8FAF9]"
+                      >
                         <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-[11px] font-medium text-[#176B4D]">
                           <Link to={`/issues/${issue.id}`} className="hover:underline">
                             {issue.report_code}
@@ -318,7 +323,10 @@ export function DashboardPage() {
                         <td className="whitespace-nowrap px-3.5 py-2.5 text-[11px] text-[#68766F]">
                           {new Date(issue.created_at).toLocaleDateString()}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5 text-right">
+                        <td
+                          className="whitespace-nowrap px-3.5 py-2.5 text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <div className="inline-flex items-center gap-1.5">
                             <Link
                               to={`/issues/${issue.id}`}

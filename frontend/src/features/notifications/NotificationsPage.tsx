@@ -66,7 +66,21 @@ export function NotificationsPage() {
             Real-time updates on report verification, worker dispatches, and resolution progress.
           </p>
         </div>
-        <div className="grid w-full grid-cols-2 gap-1 rounded-lg border border-[#E5EBE7] bg-white p-1 sm:inline-flex sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2">
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                notifications
+                  .filter((n) => !n.is_read)
+                  .forEach((n) => markReadMutation.mutate(n.id));
+              }}
+              className="rounded-lg border border-[#E5EBE7] bg-white px-3 py-1.5 text-xs font-medium text-[#176B4D] hover:bg-[#E8F1EC]/50"
+            >
+              Mark all read
+            </button>
+          )}
+          <div className="grid w-full grid-cols-2 gap-1 rounded-lg border border-[#E5EBE7] bg-white p-1 sm:inline-flex sm:w-auto">
           {(
             [
               { id: 'all', label: `All (${notifications.length})` },
@@ -84,6 +98,7 @@ export function NotificationsPage() {
               {t.label}
             </button>
           ))}
+          </div>
         </div>
       </div>
 

@@ -197,43 +197,55 @@ export function GovernmentDashboardPage() {
 
       {/* 6 Primary KPI Cards */}
       <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-6">
-        <StatCard
-          title="Total Reports"
-          value={kpis?.total_issues ?? 0}
-          icon={FileText}
-          accent="blue"
-        />
-        <StatCard
-          title="Pending Review"
-          value={kpis?.pending_verification ?? 0}
-          icon={Clock}
-          accent="amber"
-        />
-        <StatCard
-          title="Awaiting Assign"
-          value={kpis?.awaiting_assignment ?? 0}
-          icon={ShieldCheck}
-          accent="blue"
-        />
-        <StatCard
-          title="Active Work"
-          value={kpis?.active_operations ?? 0}
-          icon={Wrench}
-          accent="blue"
-        />
-        <StatCard
-          title="Resolved"
-          value={kpis?.resolved_issues ?? 0}
-          subtitle={`${kpis?.resolution_rate ?? 0}% rate`}
-          icon={CheckCircle2}
-          accent="green"
-        />
-        <StatCard
-          title="Overdue SLA"
-          value={kpis?.overdue_issues ?? 0}
-          icon={AlertTriangle}
-          accent="red"
-        />
+        <Link to="/admin/triage?tab=all" className="block transition-transform hover:-translate-y-0.5">
+          <StatCard
+            title="Total Reports"
+            value={kpis?.total_issues ?? 0}
+            icon={FileText}
+            accent="blue"
+          />
+        </Link>
+        <Link to="/admin/triage?tab=submitted" className="block transition-transform hover:-translate-y-0.5">
+          <StatCard
+            title="Pending Review"
+            value={kpis?.pending_verification ?? 0}
+            icon={Clock}
+            accent="amber"
+          />
+        </Link>
+        <Link to="/admin/triage?tab=verified" className="block transition-transform hover:-translate-y-0.5">
+          <StatCard
+            title="Awaiting Assign"
+            value={kpis?.awaiting_assignment ?? 0}
+            icon={ShieldCheck}
+            accent="blue"
+          />
+        </Link>
+        <Link to="/admin/triage?tab=active" className="block transition-transform hover:-translate-y-0.5">
+          <StatCard
+            title="Active Work"
+            value={kpis?.active_operations ?? 0}
+            icon={Wrench}
+            accent="blue"
+          />
+        </Link>
+        <Link to="/admin/triage?tab=resolved" className="block transition-transform hover:-translate-y-0.5">
+          <StatCard
+            title="Resolved"
+            value={kpis?.resolved_issues ?? 0}
+            subtitle={`${kpis?.resolution_rate ?? 0}% rate`}
+            icon={CheckCircle2}
+            accent="green"
+          />
+        </Link>
+        <Link to="/admin/sla" className="block transition-transform hover:-translate-y-0.5">
+          <StatCard
+            title="Overdue SLA"
+            value={kpis?.overdue_issues ?? 0}
+            icon={AlertTriangle}
+            accent="red"
+          />
+        </Link>
       </div>
 
       {/* Charts: Department Performance & Ward Distribution */}

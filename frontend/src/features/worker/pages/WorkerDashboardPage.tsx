@@ -245,6 +245,11 @@ export function WorkerDashboardPage() {
   const isLoading = loadingAssignments || loadingCoords;
   const isError = errorAssignments || errorCoords;
 
+  const pendingCoordIssueIds = useMemo(
+    () => new Set(coordinations.filter((c) => c.status !== 'completed').map((c) => c.issue_id)),
+    [coordinations],
+  );
+
   return (
     <div className="space-y-4 pb-16 lg:pb-4">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -419,6 +424,16 @@ export function WorkerDashboardPage() {
                         </span>
                       )}
                     </div>
+
+                    {task.type === 'primary' && pendingCoordIssueIds.has(task.issueId) && (
+                      <Link
+                        to="/worker/coordination"
+                        className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-[#D99A27] hover:underline"
+                      >
+                        <GitMerge className="h-2.5 w-2.5" />
+                        Supporting task pending
+                      </Link>
+                    )}
 
                     {task.notes && (
                       <p className="line-clamp-1 text-xs text-[#68766F]">{task.notes}</p>

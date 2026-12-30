@@ -33,10 +33,22 @@ export function useNotifications() {
   const notifications = query.data ?? [];
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
+  const markAllReadMutation = useMutation({
+    mutationFn: async () => {
+      const unread = notifications.filter((n) => !n.is_read);
+      await Promise.all(unread.map((n) => api.patch(`/notifications/${n.id}/read`)));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications', profile?.id] });
+    },
+  });
+
   return {
     notifications,
     unreadCount,
     isLoading: query.isLoading,
     markRead: (id: string) => markReadMutation.mutate(id),
+    markAllRead: () => markAllReadMutation.mutate(),
+    isMarkingAll: markAllReadMutation.isPending,
   };
 }

@@ -72,7 +72,7 @@ export function StatusBadge({ status }: { status: IssueStatus }) {
   const Icon = cfg.Icon;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${cfg.className}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${cfg.className}`}
     >
       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
       <span>{cfg.label}</span>

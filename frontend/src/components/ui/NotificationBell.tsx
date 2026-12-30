@@ -9,7 +9,7 @@ export function NotificationBell() {
   const containerRef = useRef<HTMLDivElement>(null);
   const profile = useAuthStore((s) => s.profile);
   const navigate = useNavigate();
-  const { notifications, unreadCount, markRead } = useNotifications();
+  const { notifications, unreadCount, markRead, markAllRead, isMarkingAll } = useNotifications();
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -35,7 +35,7 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="relative rounded-lg p-1.5 text-[#68766F] hover:bg-[#F8FAF9] hover:text-[#17231E]"
+        className="relative rounded-lg p-1.5 text-[#68766F] transition-colors hover:bg-[#F8FAF9] hover:text-[#17231E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#176B4D]/30"
         aria-label="Notifications"
         aria-expanded={open}
       >
@@ -49,17 +49,29 @@ export function NotificationBell() {
 
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[#E5EBE7] bg-white shadow-lg">
-          <div className="flex items-center justify-between border-b border-[#E5EBE7] px-3.5 py-2">
+          <div className="flex items-center justify-between gap-2 border-b border-[#E5EBE7] px-3.5 py-2">
             <span className="text-xs font-semibold text-[#17231E]">
               Notifications ({unreadCount} unread)
             </span>
-            <Link
-              to="/notifications"
-              onClick={() => setOpen(false)}
-              className="text-[11px] font-medium text-[#176B4D] hover:underline"
-            >
-              View all
-            </Link>
+            <div className="flex items-center gap-2.5">
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  disabled={isMarkingAll}
+                  onClick={() => markAllRead()}
+                  className="text-[11px] font-medium text-[#68766F] hover:text-[#176B4D] disabled:opacity-50"
+                >
+                  {isMarkingAll ? 'Marking...' : 'Mark all read'}
+                </button>
+              )}
+              <Link
+                to="/notifications"
+                onClick={() => setOpen(false)}
+                className="text-[11px] font-medium text-[#176B4D] hover:underline"
+              >
+                View all
+              </Link>
+            </div>
           </div>
           <div className="max-h-72 divide-y divide-[#E5EBE7] overflow-y-auto">
             {notifications.length === 0 ? (
