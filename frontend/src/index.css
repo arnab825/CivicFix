@@ -17,6 +17,30 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    button,
+    a {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+
+  button:not(:disabled) {
+    transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.97);
+  }
+
   body {
     background-color: var(--color-bg-page);
     background-image:

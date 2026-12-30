@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import { CivicChatbotWidget } from '@/components/chat/CivicChatbotWidget';
@@ -73,6 +73,14 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [pathname]);
+  return null;
+}
 
 function ProtectedRoute({
   children,
@@ -241,6 +249,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <Toaster richColors position="top-right" closeButton />
       <BrowserRouter>
+        <ScrollToTop />
         <Routes>
           {/* Public Website Routes */}
           <Route element={<PublicLayout />}>

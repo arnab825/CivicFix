@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   Building2,
   Camera,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Clock,
   GitBranch,
+  ListFilter,
   MapPin,
   Search,
   ShieldCheck,
@@ -360,18 +364,9 @@ export function HomePage() {
                     className="w-full rounded-lg border border-[#E5EBE7] bg-[#F8FAF9] py-2 pl-9 pr-3 text-sm text-[#17231E] focus:border-[#176B4D] focus:bg-white focus:outline-none"
                   />
                 </div>
-                <select
-                  value={mapStatus}
-                  onChange={(e) => setMapStatus(e.target.value)}
-                  aria-label="Filter map by status"
-                  className="rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-sm text-[#17231E] sm:col-span-5"
-                >
-                  <option value="">All Statuses</option>
-                  <option value="submitted">Submitted</option>
-                  <option value="verified">Verified</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="resolved">Resolved</option>
-                </select>
+                <div className="relative sm:col-span-5">
+                  <HomeStatusDropdown value={mapStatus} onChange={setMapStatus} />
+                </div>
               </div>
 
               <div className="space-y-3">
@@ -697,6 +692,101 @@ export function HomePage() {
           </div>
         </div>
       </section>
+    </div>
+  );
+}
+
+const HOME_STATUS_OPTIONS = [
+  { value: '', label: 'All Statuses', icon: ListFilter },
+  { value: 'submitted', label: 'Submitted', icon: Clock },
+  { value: 'verified', label: 'Verified', icon: ShieldCheck },
+  { value: 'in_progress', label: 'In Progress', icon: Wrench },
+  { value: 'resolved', label: 'Resolved', icon: CheckCircle2 },
+] as const;
+
+function HomeStatusDropdown({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, []);
+
+  const current = HOME_STATUS_OPTIONS.find((o) => o.value === value) ?? HOME_STATUS_OPTIONS[0];
+  const CurrentIcon = current.icon;
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-label="Filter map by status"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#E5EBE7] bg-white px-3 py-2 text-sm text-[#17231E] transition-colors hover:border-[#176B4D]/50 focus:border-[#176B4D] focus:outline-none"
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <CurrentIcon className="h-4 w-4 shrink-0 text-[#176B4D]" aria-hidden="true" />
+          <span className="truncate">{current.label}</span>
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-[#68766F] transition-transform ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <ul
+          role="listbox"
+          className="absolute right-0 z-30 mt-1.5 w-full min-w-[180px] overflow-hidden rounded-xl border border-[#E5EBE7] bg-white py-1 shadow-lg"
+        >
+          {HOME_STATUS_OPTIONS.map((opt) => {
+            const Icon = opt.icon;
+            const selected = opt.value === value;
+            return (
+              <li key={opt.value || 'all'}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors ${
+                    selected
+                      ? 'bg-[#E8F1EC] font-medium text-[#176B4D]'
+                      : 'text-[#17231E] hover:bg-[#F8FAF9]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon className="h-4 w-4 shrink-0 text-[#176B4D]" aria-hidden="true" />
+                    <span>{opt.label}</span>
+                  </span>
+                  {selected && <Check className="h-3.5 w-3.5 text-[#176B4D]" aria-hidden="true" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
