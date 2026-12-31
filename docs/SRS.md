@@ -1,11 +1,11 @@
-# Software Requirements Specification (SRS) — CivicFix
+# 📋 Software Requirements Specification (SRS) — CivicFix
 
-## 1. Introduction
+## 1. 🎯 Introduction
 **CivicFix** is a full-stack civic issue reporting, tracking, and municipal resolution platform designed to connect citizens, field workers, and municipal administrators with transparent workflows, multilingual AI assistance, and deterministic department routing.
 
 ---
 
-## 2. User Roles & Personas
+## 2. 👥 User Roles & Personas
 | Role | Primary Responsibilities |
 |---|---|
 | **Citizen** | Submit civic complaints with photos and GPS coordinates, track live status, explore public issues, rate resolved work, and use the multilingual text/voice assistant. |
@@ -14,7 +14,7 @@
 
 ---
 
-## 3. Functional Requirements
+## 3. ⚙️ Functional Requirements
 
 ### 3.1 Public & Citizen Features
 - **FR-1 Issue Reporting:** Citizens can submit reports with title, description, category, severity, GPS coordinates, and image evidence (uploaded to Cloudinary).
@@ -33,7 +33,7 @@
 
 ---
 
-## 4. Non-Functional Requirements
+## 4. 🔒 Non-Functional Requirements
 - **Security:** Supabase JWT authentication, backend role-based access control (`ProtectedRoute` + FastAPI `require_roles`), and public-safe data filtering (no private citizen/worker details exposed publicly).
 - **Reliability:** Graceful fallbacks when external AI/ML services (Gemini or Hugging Face Space) are unavailable or sleeping.
 - **Responsiveness:** Mobile-first responsive layouts with off-canvas navigation drawers, tablet compact modes, and desktop sidebars.

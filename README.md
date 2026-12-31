@@ -1,19 +1,20 @@
-# CivicFix — Smart Public Issue Reporting & Resolution Platform
+# 🏙️ CivicFix — Smart Public Issue Reporting & Resolution Platform
 
 CivicFix is a full-stack civic technology platform enabling citizens to report public infrastructure issues, administrators to triage and assign work, and field workers to resolve and document repairs.
 
-> For full software engineering diagrams (architecture, auth sequence, issue lifecycle, ERD) and a detailed security breakdown, see [ARCHITECTURE_AND_SECURITY.md](ARCHITECTURE_AND_SECURITY.md).
-> For the Multilingual NLP, Hugging Face, Gemini, and Chatbot guide, see [docs/MULTILINGUAL_NLP.md](docs/MULTILINGUAL_NLP.md).
+![CivicFix Workflow](docs/images/civicfix-workflow.jpg)
 
-## Tech Stack
+> 📚 **Documentation:** [SRS](docs/SRS.md) · [TRD](docs/TRD.md) · [UML Diagrams](docs/UML_DIAGRAMS.md) · [DFD Level 0–4](docs/DFD_DIAGRAMS.md) · [Hugging Face Setup](docs/HUGGINGFACE_SETUP.md) · [Multilingual NLP & TTS](docs/MULTILINGUAL_NLP.md) · [Architecture & Security](ARCHITECTURE_AND_SECURITY.md)
+
+## 🛠️ Tech Stack
 
 - **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, TanStack Query, Zustand, Leaflet + OpenStreetMap, Recharts, Supabase Auth
 - **Backend**: Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, PyJWT, Hugging Face (`transformers`, `sentence-transformers`, `torch`), Scikit-learn, Gemini (optional)
 - **Infrastructure**: Supabase (PostgreSQL, Auth, Google OAuth, Storage, Realtime), Vercel (Frontend), Render (Backend), Docker, GitHub Actions
 
-## Local Development
+## 💻 Local Development
 
-### Quick Start (Backend + Frontend Together)
+### ⚡ Quick Start (Backend + Frontend Together)
 
 From the repository root (`CivicFix/`):
 
@@ -30,7 +31,7 @@ This runs both the FastAPI backend (`http://localhost:8000`) and Vite frontend (
 | **Backend (FastAPI)** | `8000` | `http://localhost:8000` | API at `/api/v1`, Docs at `/docs`, Health at `/health` |
 | **CORS Allowed Origins** | `5173`, `3000` | `CORS_ORIGINS` | Configured in `backend/.env` |
 
-### 1. Backend (FastAPI)
+### 🐍 1. Backend (FastAPI)
 
 ```bash
 cd backend
@@ -48,7 +49,7 @@ python -m app.utils.seed # Seeds 40 sample issues, categories, departments & dem
 - **Health Check**: `http://localhost:8000/health` (verifies database connectivity; returns `200` or `503`)
 - **API Docs**: `http://localhost:8000/docs`
 
-### 2. Frontend (React + Vite)
+### ⚛️ 2. Frontend (React + Vite)
 
 ```bash
 cd frontend

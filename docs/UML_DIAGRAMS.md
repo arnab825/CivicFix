@@ -1,10 +1,10 @@
-# UML & Architecture Diagrams — CivicFix
+# 📐 UML & Architecture Diagrams — CivicFix
 
-## Overview Infographic
+## 🖼️ Overview Infographic
 
 ![CivicFix Architecture & User Workflow](images/civicfix-workflow.jpg)
 
-## 1. High-Level Deployment Architecture
+## 1. ☁️ High-Level Deployment Architecture
 
 ```mermaid
 flowchart LR
@@ -18,7 +18,7 @@ flowchart LR
 
 ---
 
-## 2. Issue Lifecycle State Diagram
+## 2. 🔄 Issue Lifecycle State Diagram
 
 ```mermaid
 stateDiagram-v2
@@ -36,7 +36,7 @@ stateDiagram-v2
 
 ---
 
-## 3. Report Submission & Routing Sequence Diagram
+## 3. ⏱️ Report Submission & Routing Sequence Diagram
 
 ```mermaid
 sequenceDiagram
@@ -57,7 +57,7 @@ sequenceDiagram
 
 ---
 
-## 4. Core Entity-Relationship (ER) Diagram
+## 4. 🗄️ Core Entity-Relationship (ER) Diagram
 
 ```mermaid
 erDiagram

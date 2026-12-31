@@ -1,6 +1,6 @@
-# Technical Requirements Document (TRD) — CivicFix
+# 🧱 Technical Requirements Document (TRD) — CivicFix
 
-## 1. System Stack
+## 1. 🛠️ System Stack
 
 | Layer | Technology |
 |---|---|
@@ -12,7 +12,7 @@
 
 ---
 
-## 2. Architecture & Split Deployment
+## 2. 🚀 Architecture & Split Deployment
 
 To run 100% on free-tier infrastructure without sacrificing the fine-tuned PyTorch classifier:
 1. **Frontend (Vercel):** Static SPA built with `tsc -b && vite build`.
@@ -21,7 +21,7 @@ To run 100% on free-tier infrastructure without sacrificing the fine-tuned PyTor
 
 ---
 
-## 3. Key Backend Modules (`backend/app/`)
+## 3. 🐍 Key Backend Modules (`backend/app/`)
 - `api/v1/issues.py` — Issue CRUD, status transitions, feedback, public-safe filtering.
 - `api/v1/analytics.py` — Role-aware `/analytics/dashboard`, `/analytics/summary`, `/analytics/trends`, and `/audit-logs`.
 - `api/v1/government.py` — Command Centre KPIs, department routing rules, multi-department coordination, SLA escalations.
@@ -29,7 +29,7 @@ To run 100% on free-tier infrastructure without sacrificing the fine-tuned PyTor
 
 ---
 
-## 4. Key Frontend Modules (`frontend/src/`)
+## 4. ⚛️ Key Frontend Modules (`frontend/src/`)
 - `components/layout/` — `AppLayout` (`AdminLayout`), `RoleLayout`, `WebsiteSidebarLayout`, `Sidebar`, `MobileNavigationDrawer`.
 - `components/ui/` — Reusable `ProfileMenu`, `NotificationBell`, `UserAvatar`, `StatusBadge`, `PriorityBadge`, `StatCard`, `LoadingSkeleton`, `EmptyState`.
 - `features/citizen/`, `features/worker/`, `features/admin/`, `features/government/`, `features/public/` — Role-isolated pages and workflows.

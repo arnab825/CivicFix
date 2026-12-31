@@ -1,4 +1,4 @@
-# Hugging Face Setup & Usage Guide for CivicFix
+# 🤗 Hugging Face Setup & Usage Guide for CivicFix
 
 CivicFix uses Hugging Face models for **multilingual civic issue processing** (English, Bengali, Hindi):
 - **Language Detection** (`papluca/xlm-roberta-base-language-detection`)
@@ -8,7 +8,7 @@ CivicFix uses Hugging Face models for **multilingual civic issue processing** (E
 
 ---
 
-## 1. Environment Variables (`backend/.env`)
+## 1. 🔑 Environment Variables (`backend/.env`)
 
 ```env
 HF_API_TOKEN=hf_your_token_here
@@ -28,7 +28,7 @@ HF_EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 
 ---
 
-## 2. Option A: Local Development (`HF_MODE=local`)
+## 2. 💻 Option A: Local Development (`HF_MODE=local`)
 
 1. Activate the backend virtual environment:
    ```powershell
@@ -44,7 +44,7 @@ HF_EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 
 ---
 
-## 3. Option B: Free Production Split Architecture (Render + Hugging Face Space)
+## 3. ☁️ Option B: Free Production Split Architecture (Render + Hugging Face Space)
 
 Because free backend hosts like Render Free provide **512 MB RAM**, running PyTorch locally on Render will exceed memory limits. Instead, host the classifier on a free **Hugging Face Space (16 GB RAM, 2 vCPU)** and call it from Render.
 
@@ -76,7 +76,7 @@ In your Render Web Service → **Environment**, set:
 
 ---
 
-## 4. Troubleshooting
+## 4. 🛠️ Troubleshooting
 
 - **Space sleeping / cold start:** Free HF Spaces sleep after inactivity; the first request after idle may take ~15–30s to wake up.
 - **Rate limits / slow downloads:** Set `HF_TOKEN` in Space secrets and `HF_API_TOKEN` in `backend/.env` / Render environment variables.

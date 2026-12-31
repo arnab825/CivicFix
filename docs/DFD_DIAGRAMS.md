@@ -1,8 +1,8 @@
-# Data Flow Diagrams (DFD Level 0 to Level 4) — CivicFix
+# 🔀 Data Flow Diagrams (DFD Level 0 to Level 4) — CivicFix
 
 ---
 
-## Level 0: Context Diagram
+## 🌐 Level 0: Context Diagram
 
 ```mermaid
 flowchart LR
@@ -18,7 +18,7 @@ flowchart LR
 
 ---
 
-## Level 1: Top-Level System Processes
+## 🧩 Level 1: Top-Level System Processes
 
 ```mermaid
 flowchart TD
@@ -44,7 +44,7 @@ flowchart TD
 
 ---
 
-## Level 2: Issue Reporting, NLP & Deterministic Routing (Process 2.0 & 3.0)
+## 🧠 Level 2: Issue Reporting, NLP & Deterministic Routing (Process 2.0 & 3.0)
 
 ```mermaid
 flowchart LR
@@ -59,7 +59,7 @@ flowchart LR
 
 ---
 
-## Level 3: Field Worker Assignment & Multi-Department Coordination (Process 4.0)
+## 👷 Level 3: Field Worker Assignment & Multi-Department Coordination (Process 4.0)
 
 ```mermaid
 flowchart LR
@@ -76,7 +76,7 @@ flowchart LR
 
 ---
 
-## Level 4: Analytics, SLA Escalation & Audit Logging (Process 5.0)
+## 📊 Level 4: Analytics, SLA Escalation & Audit Logging (Process 5.0)
 
 ```mermaid
 flowchart LR
