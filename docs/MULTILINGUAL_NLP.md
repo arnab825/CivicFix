@@ -116,3 +116,13 @@ npm run lint
 npm test
 ```
 
+
+## Text-to-Speech (TTS) Providers
+
+Configured via `TTS_PROVIDER` in `backend/.env` (implemented in `backend/app/services/voice/tts_service.py`):
+
+| `TTS_PROVIDER` | Details | Voices / Models | Render Free Compatible |
+|---|---|---|---|
+| `edge_tts` *(active)* | Free neural TTS via `edge-tts>=7.0.0` (`audio/mpeg`), cached with proper MIME type on hits | `en-IN-NeerjaNeural`, `bn-IN-TanishaaNeural`, `hi-IN-SwaraNeural` | Yes (zero local RAM/GPU) |
+| `indic_parler` | Local `parler-tts>=0.2.3` (`soundfile>=0.14.0`). Requires `torch==2.5.1` (`torchaudio==2.5.1`) because newer `torch` removed `torch.jit.script` | `ai4bharat/indic-parler-tts` | No |
+| `mms_vits` | Local `transformers` VITS (`facebook/mms-tts-*`). Strips non-ASCII tokens when `lang == "en"` for cleaner mixed-script greetings | `facebook/mms-tts-eng`, `ben`, `hin` | No |
