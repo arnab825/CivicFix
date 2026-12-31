@@ -46,9 +46,36 @@ jobs:
           cd backend
           python -m pytest app/tests/test_api.py app/tests/test_department_routing.py -v
 
+  database-check:
+    name: Database Check (Supabase)
+    needs: [frontend-check, backend-check]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements-render.txt
+      - name: Install database dependencies
+        run: |
+          cd backend
+          pip install -r requirements-render.txt
+      - name: Verify database connectivity
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "DATABASE_URL secret not set — skipping database check."
+            exit 0
+          fi
+          cd backend
+          python -c "from sqlalchemy import create_engine, text; import os; url = os.environ['DATABASE_URL']; url = url.replace('postgresql://', 'postgresql+psycopg://', 1) if url.startswith('postgresql://') else url; eng = create_engine(url); conn = eng.connect(); print('DB OK:', conn.execute(text('SELECT 1')).scalar()); conn.close()"
+
   deploy-vercel:
     name: Deploy Frontend (Vercel)
-    needs: [frontend-check, backend-check]
+    needs: [database-check]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
