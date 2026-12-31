@@ -4,6 +4,7 @@ import {
   Eye,
   Lock,
   ShieldCheck,
+  Target,
   User,
   Wrench,
 } from 'lucide-react';
@@ -73,19 +74,49 @@ export function AboutPage() {
 
       {/* Mission & Vision */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <div className="rounded-2xl border border-[#E5EBE7] border-t-2 border-t-[#176B4D] bg-white p-7 shadow-2xs">
-          <h2 className="text-xl font-semibold text-[#17231E]">Our Mission</h2>
-          <p className="mt-2.5 text-sm leading-relaxed text-[#68766F]">
+        <div className="rounded-2xl border border-[#E5EBE7] border-t-2 border-t-[#176B4D] bg-white p-7 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#E8F1EC] text-[#176B4D]">
+              <Target className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 className="text-xl font-semibold text-[#17231E]">Our Mission</h2>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-[#68766F]">
             To make public issue reporting more accessible, transparent and accountable by
             connecting citizens, administrators and field workers through one digital platform.
           </p>
+          <ul className="mt-4 space-y-1.5 text-xs text-[#68766F]">
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#176B4D]" aria-hidden="true" />
+              <span>Multilingual reporting in English, Bengali, and Hindi</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#176B4D]" aria-hidden="true" />
+              <span>Photo, GPS, and live status visibility from report to fix</span>
+            </li>
+          </ul>
         </div>
-        <div className="rounded-2xl border border-[#E5EBE7] border-t-2 border-t-[#2E8B68] bg-white p-7 shadow-2xs">
-          <h2 className="text-xl font-semibold text-[#17231E]">Our Vision</h2>
-          <p className="mt-2.5 text-sm leading-relaxed text-[#68766F]">
+        <div className="rounded-2xl border border-[#E5EBE7] border-t-2 border-t-[#2E8B68] bg-white p-7 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#E8F1EC] text-[#176B4D]">
+              <Eye className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 className="text-xl font-semibold text-[#17231E]">Our Vision</h2>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-[#68766F]">
             To support cleaner, safer and better-maintained communities through citizen
             participation and efficient issue resolution.
           </p>
+          <ul className="mt-4 space-y-1.5 text-xs text-[#68766F]">
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#176B4D]" aria-hidden="true" />
+              <span>Faster, accountable routing across municipal departments</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#176B4D]" aria-hidden="true" />
+              <span>Verified before-and-after proof for every resolved issue</span>
+            </li>
+          </ul>
         </div>
       </div>
 
@@ -98,7 +129,7 @@ export function AboutPage() {
             return (
               <div
                 key={p.title}
-                className="rounded-xl border border-[#E5EBE7] bg-white p-6 shadow-2xs"
+                className="group rounded-xl border border-[#E5EBE7] bg-white p-6 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#176B4D]/40 hover:shadow-md"
               >
                 <div className="inline-flex rounded-lg bg-[#E8F1EC] p-2.5 text-[#176B4D]">
                   <Icon className="h-5 w-5" aria-hidden="true" />

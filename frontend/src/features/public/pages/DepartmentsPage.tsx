@@ -272,7 +272,7 @@ export function DepartmentsPage() {
               return (
                 <article
                   key={dept.id}
-                  className="flex flex-col justify-between overflow-hidden rounded-xl border border-[#E5EBE7] bg-white transition-colors hover:border-[#176B4D]/40"
+                  className="group flex flex-col justify-between overflow-hidden rounded-xl border border-[#E5EBE7] bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-[#176B4D]/40 hover:shadow-md"
                 >
                   <div>
                     <div className="h-40 w-full overflow-hidden border-b border-[#E5EBE7] bg-[#F8FAF9]">

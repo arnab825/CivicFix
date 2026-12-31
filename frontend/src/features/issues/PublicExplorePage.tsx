@@ -277,13 +277,20 @@ export function PublicExplorePage() {
 
                     <p className="mt-2 line-clamp-2 text-sm text-[#68766F]">{issue.description}</p>
 
-                    {thumb && (
+                    {thumb ? (
                       <div className="mt-3 overflow-hidden rounded-lg border border-[#E5EBE7]">
                         <img
                           src={thumb}
                           alt={issue.title}
                           className="h-36 w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                         />
+                      </div>
+                    ) : (
+                      <div className="mt-3 flex h-36 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#E5EBE7] bg-[#F8FAF9] px-4 text-center">
+                        <MapPin className="h-5 w-5 text-[#176B4D]/70" aria-hidden="true" />
+                        <span className="text-xs font-medium text-[#68766F]">
+                          No photo submitted · Location pinned on map
+                        </span>
                       </div>
                     )}
                   </div>
