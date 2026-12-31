@@ -17,7 +17,7 @@ flowchart LR
     CHAT -->|"7. Intent + Ownership DB Check + Classification"| GEM["Gemini (Grounded in VERIFIED_DATA) / Fallback"]
     GEM -->|"8. Reply + ReportDraft / Verified Cards"| U
     U -->|"9. Click Listen / Voice Mode ON"| TTS_API["POST /api/v1/ml/voice/synthesize"]
-    TTS_API -->|"10. Chunked synthesis + LRU cache"| TTS["TextToSpeechService (Indic Parler-TTS / IndicF5)"]
+    TTS_API -->|"10. Chunked synthesis + LRU cache"| TTS["TextToSpeechService (edge-tts / Indic Parler-TTS / MMS-TTS)"]
     TTS -->|"11. WAV audio playback (Pause / Stop)"| U
 ```
 
@@ -34,7 +34,9 @@ flowchart LR
 ### Text-to-Speech (TTS)
 | Model | License | Language Coverage | Hardware / Notes |
 |---|---|---|---|
-| **`ai4bharat/indic-parler-tts`** *(Default)* | Apache 2.0 | EN + 20 Indic (BN, HI) | Supports all 3 CivicFix languages with natural speaker descriptions; slow on CPU (~10–25s/clip), mitigated by sentence chunking + LRU caching. |
+| **`edge-tts`** *(Active Default)* | Free Neural (no API key) | EN-IN, BN-IN, HI-IN | `en-IN-NeerjaNeural`, `bn-IN-TanishaaNeural`, `hi-IN-SwaraNeural`; fast `audio/mpeg` output, zero local RAM/GPU, Render Free compatible. |
+| **`ai4bharat/indic-parler-tts`** *(Optional local)* | Apache 2.0 | EN + 20 Indic (BN, HI) | Removed from `requirements.txt` because `parler-tts 0.2.3` pins `transformers==4.46.1` and requires `torch==2.5.1` (`torch.jit.script`). |
+| **`facebook/mms-tts-*`** *(Optional local)* | CC-BY-NC 4.0 | EN, BN, HI | Strips non-ASCII tokens when `lang == "en"` for cleaner mixed-script greetings; lower prosody than `edge-tts`. |
 | **`ai4bharat/IndicF5`** *(Optional)* | MIT | 11 Indic (BN, HI; no standalone EN) | Diffusion flow-matching; requires reference speaker WAV prompt. |
 | **`bodhan-ai/indic-speak`** *(Evaluated, not default)* | Indic Open Model License v1.0 | EN + 22 Indic | ~3B–4B Llama-based (`bfloat16` + SNAC/Vocos); requires GPU VRAM, unsuitable for CPU-only/free-tier hosting. |
 
@@ -81,4 +83,5 @@ flowchart LR
   - Cold start (load + transcribe): `7.79s`–`8.25s`
   - Warm clean inference latency: `2271 ms` (`'Deep Pothole on Main Road near the school.'`, **0.0% WER**)
   - Warm noisy inference latency (synthetic Gaussian noise + Silero VAD): `2668 ms` (`'Deep Pothole on Main Road near the school.'`, **0.0% WER**)
-- **Limitations:** Live Bengali/Hindi WER on real microphone recordings and `indic-parler-tts` CPU synthesis latency depend on installing `parler-tts` and collecting real multi-speaker Indic audio samples; on 512 MB Render Free, voice falls back to text-only mode.
+- **TTS Status:** `TTS_PROVIDER=edge_tts` is active in `backend/.env` and works in both local dev and 512 MB Render Free without PyTorch. Cache hits preserve `audio/mpeg` MIME type.
+- **Limitations:** Live Bengali/Hindi WER on real microphone recordings depends on local `faster-whisper` weights; `edge-tts` requires outbound internet access from the backend.
