@@ -1,5 +1,9 @@
 # UML & Architecture Diagrams — CivicFix
 
+## Overview Infographic
+
+![CivicFix Architecture & User Workflow](images/civicfix-workflow.jpg)
+
 ## 1. High-Level Deployment Architecture
 
 ```mermaid
