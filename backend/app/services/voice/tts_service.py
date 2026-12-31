@@ -26,6 +26,12 @@ _MMS_VITS_MODELS: dict[str, str] = {
     "hi": "facebook/mms-tts-hin",
 }
 
+_EDGE_VOICES: dict[str, str] = {
+    "en": "en-IN-NeerjaNeural",
+    "bn": "bn-IN-TanishaaNeural",
+    "hi": "hi-IN-SwaraNeural",
+}
+
 
 class TTSResult(BaseModel):
     audio_bytes: bytes = b""
@@ -55,12 +61,18 @@ class TextToSpeechService:
         settings = get_settings()
         if not settings.VOICE_ENABLED or settings.TTS_PROVIDER == "disabled":
             return False
+        if settings.TTS_PROVIDER == "edge_tts":
+            try:
+                import edge_tts  # noqa: F401
+                return True
+            except Exception:
+                return False
         if settings.TTS_PROVIDER == "indic_parler":
             try:
                 import parler_tts  # noqa: F401
                 import transformers  # noqa: F401
                 return True
-            except ImportError:
+            except Exception:
                 return False
         try:
             import transformers  # noqa: F401
@@ -73,6 +85,9 @@ class TextToSpeechService:
         settings = get_settings()
         cleaned = (text or "").strip()
         lang = language if language in {"en", "bn", "hi"} else "en"
+        if lang == "en" and cleaned and settings.TTS_PROVIDER != "edge_tts":
+            # Strip non-ASCII script tokens (e.g., mixed-script greetings) so English VITS reads cleanly.
+            cleaned = re.sub(r"\s+", " ", re.sub(r"[^\x00-\x7F]+", " ", cleaned)).strip()
 
         if not cleaned:
             return TTSResult(
@@ -99,6 +114,7 @@ class TextToSpeechService:
                 wav_bytes, sr, model_id = cached
                 return TTSResult(
                     audio_bytes=wav_bytes,
+                    mime_type="audio/mpeg" if settings.TTS_PROVIDER == "edge_tts" else "audio/wav",
                     language=lang,
                     provider=f"{settings.TTS_PROVIDER}_cache",
                     model_id=model_id,
@@ -144,6 +160,9 @@ class TextToSpeechService:
                 return out
             return out
 
+        if provider == "edge_tts":
+            return self._run_edge_tts(chunks, lang, started)
+
         if provider == "indic_f5":
             return self._run_indic_f5(chunks, lang, started)
 
@@ -156,6 +175,55 @@ class TextToSpeechService:
             latency_ms=int((time.perf_counter() - started) * 1000),
             detail=f"Unsupported TTS provider '{provider}'.",
         )
+
+    def _run_edge_tts(self, chunks: list[str], lang: str, started: float) -> TTSResult:
+        import asyncio
+        import concurrent.futures
+
+        voice = _EDGE_VOICES.get(lang, _EDGE_VOICES["en"])
+        full_text = " ".join(chunks)
+
+        async def _generate() -> bytes:
+            import edge_tts
+
+            communicate = edge_tts.Communicate(full_text, voice)
+            audio = bytearray()
+            async for message in communicate.stream():
+                if message["type"] == "audio":
+                    audio.extend(message["data"])
+            return bytes(audio)
+
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                audio_bytes = pool.submit(asyncio.run, _generate()).result(timeout=30)
+            if not audio_bytes:
+                return TTSResult(
+                    language=lang,
+                    provider="text_only_fallback",
+                    model_id=voice,
+                    latency_ms=int((time.perf_counter() - started) * 1000),
+                    detail="Edge TTS returned empty audio.",
+                )
+            return TTSResult(
+                audio_bytes=audio_bytes,
+                mime_type="audio/mpeg",
+                language=lang,
+                provider="edge_tts",
+                model_id=voice,
+                sample_rate=24000,
+                chunks_synthesized=len(chunks),
+                latency_ms=int((time.perf_counter() - started) * 1000),
+                available=True,
+            )
+        except Exception as exc:
+            logger.warning("Edge TTS synthesis failed (%s): %s", voice, exc)
+            return TTSResult(
+                language=lang,
+                provider="text_only_fallback",
+                model_id=voice,
+                latency_ms=int((time.perf_counter() - started) * 1000),
+                detail="Speech synthesis failed; displaying text response.",
+            )
 
     def _run_indic_parler(self, chunks: list[str], lang: str, started: float) -> TTSResult:
         settings = get_settings()
